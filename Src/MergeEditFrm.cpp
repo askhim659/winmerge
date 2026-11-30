@@ -510,8 +510,9 @@ BOOL CMergeEditFrame::OnBarCheck(UINT nID)
 	// own key. OPT_MERGE20_DOCK_HIDDEN already stores the Diff Pane
 	// visibility and must not be reused here (see MERGE20_NOTES.md
 	// section 38). Showing the panel needs its content: it may have
-	// been hidden while the list changed, and Refresh() is a no-op
-	// while hidden.
+	// been hidden while the list changed; Refresh() rebuilds the
+	// data even while hidden (P5b), and this refresh applies the
+	// layout now that the bar is shown.
 	if (nID == ID_VIEW_MERGE20_FILELIST_PANEL)
 	{
 		GetOptionsMgr()->SaveOption(OPT_MERGE20_FILELIST_VISIBLE, !!m_wndFileListBar.IsWindowVisible());
@@ -1428,9 +1429,10 @@ void CMergeEditFrame::UpdateResources()
 /**
  * @brief Refresh the file-list panel on a folder-compare state
  * change (Merge20 Panel P0, design section 12.5). Posted by
- * CDiffContext through the callback registered in OnCreateClient;
- * no polling. A no-op while the panel is hidden (Refresh() guards
- * that); showing it later refreshes again through OnBarCheck.
+ * CDiffContext through the callback registered in
+ * RefreshFileListPanel on attach; no polling. The data rebuild
+ * runs even while the panel is hidden (P5b); showing it later
+ * refreshes again through OnBarCheck, which applies the layout.
  */
 LRESULT CMergeEditFrame::OnMerge20FileListRefresh(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
@@ -1456,9 +1458,9 @@ void CMergeEditFrame::RefreshFileListPanel()
 	{
 		if (CDirDoc* pDirDoc = dynamic_cast<CDirDoc*>(m_pMergeDoc->GetDirDoc()))
 		{
-			// Merge20 (Panel linkage fix): attach the panel to the
-			// folder document here, on the first refresh after the
-			// link exists. The frame is created inside
+			// Merge20 (Panel linkage fix, P5b): attach the panel to
+			// the folder document here, on the first refresh after
+			// the link exists. The frame is created inside
 			// CMultiDocTemplate::OpenDocumentFile and
 			// CMergeDoc::SetDirDoc runs only afterwards (in
 			// GetMergeDocForDiff, MainFrm.cpp), so an attach in
@@ -1466,6 +1468,10 @@ void CMergeEditFrame::RefreshFileListPanel()
 			// nullptr for every file opened from a folder compare:
 			// Refresh() always took the "No folder comparison"
 			// branch, on every open path (not drag & drop specific).
+			// GetMergeDocForDiff now calls RefreshFileListPanel
+			// right after SetDirDoc (P5b), so the attach no longer
+			// waits for the first MDI activation; OnMDIActivate
+			// stays as a re-refresh (re-selection after a rescan).
 			// The notification callback is registered here too, for
 			// the same reason (keyed by window handle, as before;
 			// re-attaching with the same key replaces the entry).
