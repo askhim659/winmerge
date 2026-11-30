@@ -346,4 +346,19 @@ String format_string3(const String& fmt, const String& arg1, const String& arg2,
 	return format_strings(fmt, args, 3);
 }
 
+/**
+ * @brief Output the converted string according to the printf()-style formatting.
+ * @param [in] fmt printf()-style formatting.
+ * @param [in] arg1 Value of "%1" of fmt.
+ * @param [in] arg2 Value of "%2" of fmt.
+ * @param [in] arg3 Value of "%3" of fmt.
+ * @param [in] arg4 Value of "%4" of fmt.
+ * @return Formatted output string.
+ */
+String format_string4(const String& fmt, const String& arg1, const String& arg2, const String& arg3, const String& arg4)
+{
+	const String* args[] = { &arg1, &arg2, &arg3, &arg4 };
+	return format_strings(fmt, args, 4);
+}
+
 }
