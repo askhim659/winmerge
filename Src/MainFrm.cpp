@@ -2374,6 +2374,29 @@ void CMainFrame::OnToolsGenerateReport()
 	}
 }
 
+// Merge20 (Panel P5b, B-1): attach the file-list panel of a newly
+// created compare frame right after SetDirDoc, so the attach no
+// longer depends on the first MDI activation (OnMDIActivate) after
+// the link exists. That single activation was the single point of
+// failure: if it never fired, the panel stayed unattached and
+// Refresh() always took the "No folder comparison" branch, even
+// though the frame belonged to a folder compare. The attach itself
+// stays in CMergeEditFrame::RefreshFileListPanel (it is idempotent:
+// re-attaching with the same folder document is a no-op, and the
+// notification callback is keyed by window handle, so a second
+// registration replaces the first instead of notifying twice --
+// see Merge20FileListNotify AddSameKeyReplaces). Only text/table
+// compares own a file-list panel; a hex compare frame does not,
+// so the hex overload is a no-op.
+static void AttachFileListPanel(CMergeDoc *pMergeDoc)
+{
+	if (CMergeEditFrame *pFrame = pMergeDoc->GetParentFrame())
+		pFrame->RefreshFileListPanel();
+}
+static void AttachFileListPanel(CHexMergeDoc * /*pMergeDoc*/)
+{
+}
+
 /**
  * @brief Obtain a merge doc to display a difference in files.
  * @return Pointer to CMergeDoc to use. 
@@ -2389,6 +2412,7 @@ DocClass * GetMergeDocForDiff(CMultiDocTemplate *pTemplate, IDirDoc *pDirDoc, in
 	{
 		pDirDoc->AddMergeDoc(pMergeDoc);
 		pMergeDoc->SetDirDoc(pDirDoc);
+		AttachFileListPanel(pMergeDoc);
 	}
 	return pMergeDoc;
 }
