@@ -115,3 +115,40 @@ String Merge20JoinCollapsedPaths(const std::set<String>& paths);
  * until the folder comes back.
  */
 std::set<String> Merge20SplitCollapsedPaths(const String& text);
+
+/**
+ * @brief True when a filter is active (Panel P5f, D-9): a
+ * non-empty search string (trimmed, the same definition the
+ * visibility decision uses), a selected action-category tab, or
+ * a selected risk level. In slim mode the search and filter tabs
+ * are folded away, but the filter stays active, so the bar shows
+ * a "filtered" note on the count line while this is true.
+ * @param [in] searchText Raw search text (may carry surrounding
+ *             whitespace; a whitespace-only string filters
+ *             nothing).
+ * @param [in] actionFilter -1 = all action categories, otherwise
+ *             static_cast<int>(ActionCategory) of the selected tab.
+ * @param [in] riskFilter -1 = all risk levels, otherwise
+ *             static_cast<int>(RiskLevel) of the selected risk
+ *             filter.
+ */
+bool Merge20FileListIsFilterActive(const String& searchText, int actionFilter, int riskFilter);
+
+/**
+ * @brief Join the panel column widths into the one string stored
+ * under OPT_MERGE20_FILELIST_COLUMN_WIDTHS (Panel P5f, D-10).
+ * Space-separated, in display order, the folder list's
+ * SaveColumnWidths shape (DirViewColItems.h). Empty input ->
+ * empty string.
+ */
+String Merge20JoinColumnWidths(const std::vector<int>& widths);
+
+/**
+ * @brief Split a stored column-widths string back into widths
+ * (Panel P5f, D-10). One integer per column, in display order;
+ * parsing stops at the first piece that is not a number (the
+ * folder list's LoadColumnWidths reads the same way), so a
+ * hand-edited value yields the widths up to the bad piece. The
+ * caller checks the count and clamps the range.
+ */
+std::vector<int> Merge20SplitColumnWidths(const String& text);
