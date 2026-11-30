@@ -472,3 +472,66 @@ TEST(Merge20FileListFilter, CollapsedJoinKeepsBackslashPaths)
 		Merge20SplitCollapsedPaths(Merge20JoinCollapsedPaths(paths));
 	EXPECT_EQ(back, paths);
 }
+
+TEST(Merge20FileListFilter, FilterActiveNeedsAFilter)
+{
+	// No search, "all" tabs: nothing is filtered, so the slim
+	// "filtered" note stays off.
+	EXPECT_FALSE(Merge20FileListIsFilterActive(L"", -1, -1));
+}
+
+TEST(Merge20FileListFilter, FilterActiveOnSearch)
+{
+	EXPECT_TRUE(Merge20FileListIsFilterActive(L"tax", -1, -1));
+	// A whitespace-only search filters nothing (the visibility
+	// decision trims it away), so the note stays off.
+	EXPECT_FALSE(Merge20FileListIsFilterActive(L"   ", -1, -1));
+	// Surrounding whitespace around a real query still filters.
+	EXPECT_TRUE(Merge20FileListIsFilterActive(L"  tax  ", -1, -1));
+}
+
+TEST(Merge20FileListFilter, FilterActiveOnTabs)
+{
+	// A selected action-category tab or risk level filters even
+	// with an empty search box.
+	EXPECT_TRUE(Merge20FileListIsFilterActive(L"", 0, -1));
+	EXPECT_TRUE(Merge20FileListIsFilterActive(L"", -1, 2));
+	EXPECT_TRUE(Merge20FileListIsFilterActive(L"tax", 3, 1));
+}
+
+TEST(Merge20FileListFilter, ColumnWidthsJoinSplitsRoundTrip)
+{
+	// The nine panel widths join space-separated (the folder
+	// list's SaveColumnWidths shape) and split back unchanged.
+	const std::vector<int> widths = { 48, 180, 110, 120, 56, 60, 60, 60, 100 };
+	const String joined = Merge20JoinColumnWidths(widths);
+	EXPECT_EQ(joined, String(L"48 180 110 120 56 60 60 60 100"));
+	const std::vector<int> back = Merge20SplitColumnWidths(joined);
+	EXPECT_EQ(back, widths);
+}
+
+TEST(Merge20FileListFilter, ColumnWidthsJoinEmptyIsEmpty)
+{
+	EXPECT_TRUE(Merge20JoinColumnWidths({}).empty());
+	EXPECT_TRUE(Merge20SplitColumnWidths(L"").empty());
+}
+
+TEST(Merge20FileListFilter, ColumnWidthsSplitStopsAtBadPiece)
+{
+	// Parsing stops at the first piece that is not a number (the
+	// folder list's LoadColumnWidths reads the same way), so a
+	// hand-edited value yields the widths up to the bad piece.
+	const std::vector<int> widths = Merge20SplitColumnWidths(L"48 180 abc 120");
+	ASSERT_EQ(widths.size(), static_cast<size_t>(2));
+	EXPECT_EQ(widths[0], 48);
+	EXPECT_EQ(widths[1], 180);
+}
+
+TEST(Merge20FileListFilter, ColumnWidthsSplitSkipsExtraSpaces)
+{
+	// Doubled spaces and surrounding whitespace are not pieces.
+	const std::vector<int> widths = Merge20SplitColumnWidths(L"  48  180  ");
+	ASSERT_EQ(widths.size(), static_cast<size_t>(2));
+	EXPECT_EQ(widths[0], 48);
+	EXPECT_EQ(widths[1], 180);
+}
