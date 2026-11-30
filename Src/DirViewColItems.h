@@ -59,6 +59,9 @@ String Merge20CsvGetReviewText(const CDiffContext* pCtxt, const DIFFITEM& di);
 String Merge20CsvGetActionText(const CDiffContext* pCtxt, const DIFFITEM& di);
 String Merge20CsvGetRiskText(const CDiffContext* pCtxt, const DIFFITEM& di);
 String Merge20CsvGetSummaryText(const CDiffContext* pCtxt, const DIFFITEM& di);
+// Merge20 (B6): the folder-level impact count (same getter as the
+// folder compare list's Impact column, for the file-list panel).
+String Merge20CsvGetImpactText(const CDiffContext* pCtxt, const DIFFITEM& di);
 // Merge20 (Panel P1, design section 12.3 P-R1): the output checkbox
 // glyph. It forwards to the same getter the folder compare list
 // uses, so the panel shows exactly what the list shows.
@@ -89,6 +92,7 @@ public:
 	bool IsColStatusAbbr(int col) const;
 	bool IsColOutputCheck(int col) const;
 	bool IsColExcluded(int col) const; // Merge20 (S0-F1): the excluded-lines column
+	bool IsColImpact(int col) const; // Merge20 (B6): the folder-impact column
 	bool IsColSortableWhileComparing(int col) const;
 	bool IsDefaultSortAscending(int col) const;
 	String GetColDisplayName(int col) const;

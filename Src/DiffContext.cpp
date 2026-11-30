@@ -13,6 +13,7 @@
 #include "pch.h"
 #include "DiffContext.h"
 #include "CompareOptions.h"
+#include "Merge20/Merge20FolderImpact.h"
 #include "VersionInfo.h"
 #include "paths.h"
 #include "codepage_detect.h"
@@ -332,6 +333,11 @@ void CDiffContext::ApplyMerge20ReviewState(const DIFFITEM& di, ReviewState state
  * encodings, classified flag, and since D10 the simpleCompare flag);
  * the review state, output flag and memo that the user may already
  * have set are kept.
+ * Merge20 (B6): the S4 symbols are copied too (impactSymbols), and
+ * a fresh classification invalidates the previous aggregation
+ * (the symbols may have changed), so the counts go back to
+ * not-computed and the file is queued for aggregation again by
+ * the caller (CDirDoc::SetMerge20Classification).
  */
 void CDiffContext::SetMerge20Classification(const String& relPath, const Merge20FileState& state)
 {
@@ -347,6 +353,49 @@ void CDiffContext::SetMerge20Classification(const String& relPath, const Merge20
 	st.leftEncoding = state.leftEncoding;
 	st.rightEncoding = state.rightEncoding;
 	st.simpleCompare = state.simpleCompare;
+	st.impactSymbols = state.impactSymbols;
+	st.impactHits = Merge20FolderImpactNotComputed;
+	st.impactFiles = 0;
+	st.impactComputing = false;
+	st.impactLimitReached = false;
+	NotifyMerge20FileListChanged();
+}
+
+/**
+ * @brief Merge20 (B6): mark one file's impact search as running.
+ * @param [in] relPath Relative path (DIFFITEM::getItemRelativePath()).
+ * The folder list shows an ellipsis in the Impact column while
+ * this is set; the finished result (SetMerge20FolderImpactResult)
+ * clears it. A no-op when the file already has a finished result
+ * (the search never starts for such a file).
+ */
+void CDiffContext::SetMerge20FolderImpactStarted(const String& relPath)
+{
+	Merge20FileState& st = m_merge20FileStates.GetOrCreateState(relPath);
+	if (st.impactHits != Merge20FolderImpactNotComputed)
+		return;
+	st.impactComputing = true;
+	NotifyMerge20FileListChanged();
+}
+
+/**
+ * @brief Merge20 (B6): store one file's finished impact aggregation.
+ * @param [in] relPath Relative path (DIFFITEM::getItemRelativePath()).
+ * @param [in] hitCount Uses found in other files (0 when the search ran and found nothing).
+ * @param [in] filesAffected Distinct other files with at least one use.
+ * @param [in] limitReached True when the 80-hit cutoff stopped the scan.
+ * Clears the computing mark. The folder list shows the count (0
+ * included: an explicit "searched, nothing found"); files that
+ * were never searched keep impactHits at NotComputed and show
+ * nothing.
+ */
+void CDiffContext::SetMerge20FolderImpactResult(const String& relPath, int hitCount, int filesAffected, bool limitReached)
+{
+	Merge20FileState& st = m_merge20FileStates.GetOrCreateState(relPath);
+	st.impactHits = hitCount;
+	st.impactFiles = filesAffected;
+	st.impactComputing = false;
+	st.impactLimitReached = limitReached;
 	NotifyMerge20FileListChanged();
 }
 

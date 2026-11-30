@@ -28,6 +28,7 @@
 #include "Merge20/Merge20ClassifyDoc.h"
 #include "Merge20/Merge20Classify.h"
 #include "Merge20/Merge20BulkDiff.h"
+#include "Merge20/Merge20Impact.h"
 #include "MergeDoc.h"
 #include "DiffTextBuffer.h"
 #include "locality.h"
@@ -226,6 +227,14 @@ namespace
 		state.nAdded = result.nAdded;
 		state.nExcluded = result.nExcluded;
 		state.summary = Merge20FormatSummary(result);
+		// B6: the S4 function names are the symbols the
+		// folder-impact aggregation searches for in other files
+		// (Merge20ImpactSymbolsFromClassify: first-seen order,
+		// empties and exact duplicates dropped, no accuracy work).
+		// One-sided files classified from a line count alone
+		// (bulk worker) have no result here, so their symbols
+		// stay empty and they are never aggregated.
+		state.impactSymbols = Merge20ImpactSymbolsFromClassify(result);
 		return state;
 	}
 

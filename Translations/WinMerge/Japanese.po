@@ -7349,6 +7349,11 @@ msgstr "【Wiz】リスク"
 msgid "Summary"
 msgstr "【Wiz】要約"
 
+#. Merge20 (B6): folder compare column header
+#: Src/DirViewColItems.cpp
+msgid "Impact"
+msgstr "【Wiz】影響"
+
 #. Merge20 (S4): folder compare column descriptions (column dialog)
 #: Src/DirViewColItems.cpp
 msgid "Action category of the file, derived from the existence category and the diff breakdown (missing / changed / added lines). Shown only after the file has been opened; unopened files show Not calculated."
@@ -7363,6 +7368,16 @@ msgstr "リスク（なし／中／高）。注意点が1つ（欠落行、変�
 #: Src/DirViewColItems.cpp
 msgid "Rule-based summary of the file: missing / changed / added line counts, detected changes (rounding, SQL, deleted if guard, condition/boundary, constants) and the affected functions. This is a deterministic pattern match, not generated AI: the same input always returns the same summary."
 msgstr "ルールベース要約：欠落／変更／追加の行数、検出した変更（端数処理、SQL、if条件の削除、条件・境界、定数）、影響する関数を表示します。生成AIではなく決定論的なパターンマッチです。同じ入力には常に同じ要約を返します。"
+
+#. Merge20 (B6): folder compare column description (column dialog)
+#: Src/DirViewColItems.cpp
+msgid "Number of places in other files where symbols changed by this file may be used. A text-search estimate, not a precise reference analysis: it can over- or under-count. 0 means the search ran and found nothing; empty means no search ran (unclassified file, no symbol found, or 3-way compare)."
+msgstr "このファイルで変わったシンボルが他ファイルで使われている可能性のある箇所数。テキスト検索による推定であり、厳密な参照解析ではありません。数えすぎ・見逃しの可能性があります。0は検索して何もなかったこと、空欄は検索していないこと（未分類、シンボルなし、または3-way比較）です。"
+
+#. Merge20 (B6): folder-impact cell tooltip (DirView.cpp): breakdown, followed by the B5 estimate note
+#: Src/DirView.cpp
+msgid "%1 possible uses in %2 other files"
+msgstr "他ファイル %2 件に %1 か所の使用の可能性"
 
 #. Merge20 (S4): action category value (folder compare column)
 #: Src/DirViewColItems.cpp

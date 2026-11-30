@@ -14,6 +14,7 @@
 // CDirView view
 #include <afxcview.h>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <unordered_map>
 #include "OptionsDirColors.h"
@@ -27,6 +28,7 @@
 #include "Merge20/Merge20GrepDlg.h"
 #include "Merge20/Merge20Impact.h"
 #include "Merge20/Merge20BulkClassifyDlg.h"
+#include "Merge20/Merge20FolderImpactSearch.h"
 
 class FileActionScript;
 
@@ -87,7 +89,7 @@ constexpr int DefColumnWidth = 111;
  * CDiffContext items are linked by storing POSITION of CDiffContext item
  * as CDirView listitem key.
  */
-class CDirView : public CListView
+class CDirView : public CListView, public IMerge20FolderImpactSink
 {
 	friend struct FileCmpReport;
 protected:
@@ -163,6 +165,31 @@ public:
 	// Merge20 (Phase 4 D7): Grep file list for the dialog, and the
 	// jump from a Grep hit to its file and diff.
 	std::vector<Merge20GrepFile> Merge20BuildGrepFiles();
+	// Merge20 (best-workflow B6, gap analysis section 4.2 B6):
+	// folder-level impact aggregation. Start a background run over
+	// every classified file with S4 symbols that still needs its
+	// impact computed (the safety net after a bulk classification:
+	// each classified file already queues itself through
+	// Merge20QueueFolderImpactFile when its classification lands).
+	// A running run is left alone (its queue already holds the
+	// files). 2-way folder compares only.
+	void Merge20StartFolderImpact();
+	// Merge20 (best-workflow B6): queue one file's aggregation
+	// (called by CDirDoc::SetMerge20Classification when a file is
+	// classified, in the Rescan path and in the bulk drain alike).
+	// Starts a run when none is active, appends to the running
+	// one otherwise; a no-op for files with no symbols, files
+	// that already have a result, files already queued, and
+	// 3-way compares.
+	void Merge20QueueFolderImpactFile(const String& relPath);
+	// Merge20 (best-workflow B6): IMerge20FolderImpactSink. All
+	// three run on the aggregator worker thread: they only append
+	// to the pending queue and post WM_MERGE20_FOLDER_IMPACT, and
+	// the view applies the queue on the UI thread (see
+	// OnMerge20FolderImpact).
+	void OnMerge20FolderImpactFileStarted(const String& relPath) override;
+	void OnMerge20FolderImpactFileDone(const String& relPath, const Merge20FolderImpactSummary& summary) override;
+	void OnMerge20FolderImpactFinished(int filesDone, int totalHits, long long elapsedMs) override;
 	// Merge20 (Phase 4 D10): bulk classification file list for the dialog.
 	std::vector<Merge20BulkClassifyFile> Merge20BuildBulkClassifyFiles();
 	void Merge20OpenFileAtLine(const Merge20GrepHit& hit);
@@ -301,6 +328,19 @@ protected:
 	int m_nActivePane;
 	CMerge20GrepDlg m_wndGrep; /**< Grep dialog (Merge20 Phase 4 D7): modeless, created on first use, hidden on close */
 	CMerge20BulkClassifyDlg m_wndBulkClassify; /**< Bulk classification dialog (Merge20 Phase 4 D10): modeless, created on first use, hidden on close */
+	// Merge20 (best-workflow B6): background folder-impact
+	// aggregation (one B5 search per classified file, chained on
+	// a worker thread). The view owns it (like the bulk dialog)
+	// so the run outlives the dialog that triggered it, and
+	// stops with the view.
+	CMerge20FolderImpactSearch m_folderImpactSearch;
+	// Merge20 (best-workflow B6): pending aggregation results
+	// posted from the worker thread (see OnMerge20FolderImpact).
+	// The sink appends under this mutex and posts
+	// WM_MERGE20_FOLDER_IMPACT; the handler drains the queue on
+	// the UI thread.
+	std::mutex m_folderImpactMutex;
+	std::vector<Merge20FolderImpactPendingItem> m_folderImpactPending;
 
 	// Merge20 (Phase 4 D9): slim list state. The full (non-slim)
 	// column orders/widths are remembered while slim is on, so
@@ -438,6 +478,9 @@ protected:
 	afx_msg void OnMerge20Grep();
 	// Merge20 (Phase 4 D10): bulk classification dialog
 	afx_msg void OnMerge20BulkClassify();
+	// Merge20 (best-workflow B6): apply the pending folder-impact
+	// results on the UI thread (WM_MERGE20_FOLDER_IMPACT).
+	afx_msg LRESULT OnMerge20FolderImpact(WPARAM wParam, LPARAM lParam);
 	// Merge20 (Phase 4 D8): master management dialog
 	afx_msg void OnMerge20Master();
 	// Merge20 (Wave 5 F2): FORM compare (view-only) launch

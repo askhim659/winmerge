@@ -134,6 +134,11 @@ struct Merge20FileState
 	int nExcluded = 0; /**< Excluded lines */
 	bool simpleCompare = false; /**< True when a simplified fallback compare was used */
 	String summary;    /**< Rule-based summary text */
+	std::vector<String> impactSymbols; /**< B6: S4-extracted function names (at most 5) changed by this file; the symbols the folder-impact aggregation searches for in other files. Empty for unclassified files, files whose diff named no symbol, and 3-way files (the classification is 2-way-only). Filled at classification time (Merge20ClassifyDoc); not session-persisted, so a restored session re-computes them on the next classification. */
+	int impactHits = -1; /**< B6: uses of impactSymbols found in other files (-1 = not computed yet, else 0..80, the B5 per-file cap). Reset to -1 by every re-classification, so a changed file is aggregated again. */
+	int impactFiles = 0; /**< B6: distinct other files with at least one use. */
+	bool impactComputing = false; /**< B6: an impact search is currently running for this file (the column shows an ellipsis while true). */
+	bool impactLimitReached = false; /**< B6: the 80-hit cutoff stopped the search (the counts may be incomplete). */
 	String memo;       /**< Audit memo */
 	std::vector<Merge20DiffJudgment> diffJudgments; /**< Per-diff judgments of the merge result pane (S8). Empty when the file was never judged in a merge session, or when its merge doc was never opened. */
 	std::vector<Merge20SplitGroup> splitGroups; /**< Split diff groups of the merge result pane (D5). Empty when no diff of the file was split. A changed file resets these with the judgments (spec section 6.1). */

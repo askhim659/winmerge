@@ -207,6 +207,18 @@ public:
 	 * when a merge doc reports a freshly computed classification.
 	 */
 	void SetMerge20Classification(const String& relPath, const Merge20FileState& state);
+	/**
+	 * @brief Merge20 (B6): mark one file's impact search as running
+	 * (the folder list shows an ellipsis in the Impact column).
+	 * No-op when the file already has a finished result.
+	 */
+	void SetMerge20FolderImpactStarted(const String& relPath);
+	/**
+	 * @brief Merge20 (B6): store one file's finished impact
+	 * aggregation (hit count, distinct files, limit flag) and
+	 * clear the computing mark.
+	 */
+	void SetMerge20FolderImpactResult(const String& relPath, int hitCount, int filesAffected, bool limitReached);
 	/** @brief Audit memo of one file (S8). */
 	String GetMerge20Memo(const String& relPath) const;
 	/** @brief Set the audit memo of one file (S8). */

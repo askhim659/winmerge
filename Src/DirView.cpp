@@ -63,6 +63,7 @@
 #include "Merge20/Merge20VerifyReportExport.h"
 #include "Merge20/Merge20HighRiskConfirmDlg.h"
 #include "Merge20/Merge20ImpactView.h"
+#include "Merge20/Merge20FolderImpact.h"
 #include "FileOrFolderSelect.h"
 #include "DirAdditionalPropertiesDlg.h"
 #include "DirSelectFilesDlg.h"
@@ -162,6 +163,8 @@ BEGIN_MESSAGE_MAP(CDirView, CListView)
 	ON_WM_TIMER()
 	ON_WM_SETTINGCHANGE()
 	ON_MESSAGE(MSG_UI_UPDATE, OnUpdateUIMessage)
+	// Merge20 (best-workflow B6): background folder-impact progress.
+	ON_MESSAGE(WM_MERGE20_FOLDER_IMPACT, OnMerge20FolderImpact)
 	ON_COMMAND(ID_EDIT_COPY, OnEditCopy)
 	ON_COMMAND(ID_EDIT_CUT, OnEditCut)
 	ON_COMMAND(ID_EDIT_PASTE, OnEditPaste)
@@ -1617,6 +1620,9 @@ void CDirView::OnDestroy()
 	m_wndGrep.CloseGrep();
 	// Same for the bulk classification dialog (Merge20 Phase 4 D10).
 	m_wndBulkClassify.CloseBulkClassify();
+	// Merge20 (best-workflow B6): stop the folder-impact run, so
+	// no aggregation outlives the view (its sink is this view).
+	m_folderImpactSearch.Stop();
 	DeleteAllDisplayItems();
 
 	{
@@ -3703,6 +3709,33 @@ BOOL CDirView::OnChildNotify(UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT* p
 					}
 				}
 			}
+			// Merge20 (B6): estimate-note tooltip for the impact
+			// cell. The count alone looks exact, so the tip states
+			// the breakdown (places, other files) and repeats the
+			// B5 estimate note: the number is a text-search
+			// estimate, not a precise reference analysis. Only
+			// computed files get a tip (a running search shows an
+			// ellipsis, an unsearched file shows nothing).
+			if (nIdx >= 0 && nIdx < static_cast<int>(m_listViewItems.size()) &&
+				pInfo->iSubItem >= 0 && pInfo->iSubItem < m_pColItems->GetDispColCount() &&
+				m_pColItems->IsColImpact(m_pColItems->ColPhysToLog(pInfo->iSubItem)))
+			{
+				DIFFITEM *key = reinterpret_cast<DIFFITEM*>(m_listViewItems[nIdx].lParam);
+				if (!IsDiffItemSpecial(key) && GetDocument()->HasDiffs())
+				{
+					const CDiffContext &ctxt = GetDiffContext();
+					const DIFFITEM &di = ctxt.GetDiffAt(key);
+					const Merge20FileState& st = ctxt.GetMerge20FileStates().GetState(di.getItemRelativePath());
+					if (st.impactHits >= 0 && pInfo->pszText != nullptr && pInfo->cchTextMax > 0)
+					{
+						String s = strutils::format_string2(_("%1 possible uses in %2 other files"),
+							locality::NumToLocaleStr(st.impactHits), locality::NumToLocaleStr(st.impactFiles));
+						s += _T(" ");
+						s += _(Merge20ImpactEstimateNoteMsgId);
+						_tcsncpy_s(pInfo->pszText, pInfo->cchTextMax, s.c_str(), _TRUNCATE);
+					}
+				}
+			}
 			return TRUE;
 		}
 		case LVN_GETINFOTIPA:
@@ -4772,6 +4805,184 @@ std::vector<Merge20BulkClassifyFile> CDirView::Merge20BuildBulkClassifyFiles()
 		files.push_back(std::move(file));
 	}
 	return files;
+}
+
+/**
+ * @brief Merge20 (best-workflow B6, gap analysis section 4.2 B6):
+ * start a background folder-impact run over every classified
+ * file with S4 symbols that still needs its impact computed.
+ *
+ * The safety net after a bulk classification: each classified
+ * file already queues itself through Merge20QueueFolderImpactFile
+ * when its classification lands, so this usually finds nothing
+ * left to do (the search dedupes, so a second start is harmless
+ * anyway). A running run is left alone. 2-way folder compares
+ * only: 3-way files have no S4 symbols, so NeedsComputation is
+ * false for every one of them.
+ */
+void CDirView::Merge20StartFolderImpact()
+{
+	CDirDoc* pDoc = GetDocument();
+	if (pDoc == nullptr)
+		return;
+	CDiffContext& ctxt = GetDiffContext();
+	if (ctxt.GetCompareDirs() != 2)
+		return;
+	if (m_folderImpactSearch.IsRunning())
+		return;
+	std::vector<Merge20FolderImpactJob> jobs;
+	for (DIFFITEM* pos = ctxt.GetFirstDiffPosition(); pos != nullptr;)
+	{
+		DIFFITEM& di = ctxt.GetNextDiffRefPosition(pos);
+		if (di.diffcode.isDirectory())
+			continue;
+		const String relPath = di.getItemRelativePath();
+		const Merge20FileState& state = ctxt.GetMerge20FileStates().GetState(relPath);
+		if (!Merge20FolderImpactNeedsComputation(state))
+			continue;
+		Merge20FolderImpactJob job;
+		job.relPath = relPath;
+		job.symbols = state.impactSymbols;
+		jobs.push_back(std::move(job));
+	}
+	if (jobs.empty())
+		return;
+	m_folderImpactSearch.Start(Merge20BuildGrepFiles(), std::move(jobs),
+		GetOptionsMgr()->GetInt(OPT_CP_DETECT), this);
+}
+
+/**
+ * @brief Merge20 (best-workflow B6): queue one file's impact
+ * aggregation.
+ *
+ * Called by CDirDoc::SetMerge20Classification when a file is
+ * classified, so both classification timings feed the same run:
+ * the Rescan hook (one file opened) and the bulk drain (one job
+ * per classified file). Starts a run when none is active,
+ * appends to the running one otherwise. A no-op for files with
+ * no symbols, files that already have a result, files already
+ * queued, and 3-way compares (NeedsComputation covers all four).
+ */
+void CDirView::Merge20QueueFolderImpactFile(const String& relPath)
+{
+	CDirDoc* pDoc = GetDocument();
+	if (pDoc == nullptr || relPath.empty())
+		return;
+	CDiffContext& ctxt = GetDiffContext();
+	if (ctxt.GetCompareDirs() != 2)
+		return;
+	const Merge20FileState& state = ctxt.GetMerge20FileStates().GetState(relPath);
+	if (!Merge20FolderImpactNeedsComputation(state))
+		return;
+	if (m_folderImpactSearch.IsRunning())
+	{
+		Merge20FolderImpactJob job;
+		job.relPath = relPath;
+		job.symbols = state.impactSymbols;
+		std::vector<Merge20FolderImpactJob> jobs;
+		jobs.push_back(std::move(job));
+		if (!m_folderImpactSearch.QueueJobs(std::move(jobs)))
+		{
+			// The run just finished between the check and the
+			// queue: restart with a full pass, which picks this
+			// file (and any other uncomputed one) up again.
+			Merge20StartFolderImpact();
+		}
+		return;
+	}
+	Merge20StartFolderImpact();
+}
+
+void CDirView::OnMerge20FolderImpactFileStarted(const String& relPath)
+{
+	{
+		std::lock_guard<std::mutex> lock(m_folderImpactMutex);
+		Merge20FolderImpactPendingItem item;
+		item.kind = Merge20FolderImpactPendingItem::Kind::Started;
+		item.relPath = relPath;
+		m_folderImpactPending.push_back(std::move(item));
+	}
+	if (m_hWnd != nullptr)
+		PostMessage(WM_MERGE20_FOLDER_IMPACT, 0, 0);
+}
+
+void CDirView::OnMerge20FolderImpactFileDone(const String& relPath, const Merge20FolderImpactSummary& summary)
+{
+	{
+		std::lock_guard<std::mutex> lock(m_folderImpactMutex);
+		Merge20FolderImpactPendingItem item;
+		item.kind = Merge20FolderImpactPendingItem::Kind::Done;
+		item.relPath = relPath;
+		item.summary = summary;
+		m_folderImpactPending.push_back(std::move(item));
+	}
+	if (m_hWnd != nullptr)
+		PostMessage(WM_MERGE20_FOLDER_IMPACT, 0, 0);
+}
+
+void CDirView::OnMerge20FolderImpactFinished(int filesDone, int totalHits, long long elapsedMs)
+{
+	{
+		std::lock_guard<std::mutex> lock(m_folderImpactMutex);
+		Merge20FolderImpactPendingItem item;
+		item.kind = Merge20FolderImpactPendingItem::Kind::Finished;
+		item.filesDone = filesDone;
+		item.totalHits = totalHits;
+		item.elapsedMs = elapsedMs;
+		m_folderImpactPending.push_back(std::move(item));
+	}
+	if (m_hWnd != nullptr)
+		PostMessage(WM_MERGE20_FOLDER_IMPACT, 0, 0);
+}
+
+/**
+ * @brief Merge20 (best-workflow B6): apply the pending
+ * folder-impact results on the UI thread.
+ *
+ * Started marks the file computing (the column shows an
+ * ellipsis), Done stores the roll-up (the column shows the
+ * count), Finished writes the D10-style measurement line. The
+ * panel notification is suspended while draining, so a burst of
+ * per-file results posts one refresh instead of one per file
+ * (the bulk drain's suspend/resume precedent).
+ */
+LRESULT CDirView::OnMerge20FolderImpact(WPARAM /*wParam*/, LPARAM /*lParam*/)
+{
+	std::vector<Merge20FolderImpactPendingItem> pending;
+	{
+		std::lock_guard<std::mutex> lock(m_folderImpactMutex);
+		pending.swap(m_folderImpactPending);
+	}
+	CDirDoc* pDoc = GetDocument();
+	if (pDoc == nullptr)
+		return 0;
+	CDiffContext& ctxt = GetDiffContext();
+	ctxt.SuspendMerge20FileListNotify();
+	for (const Merge20FolderImpactPendingItem& item : pending)
+	{
+		switch (item.kind)
+		{
+		case Merge20FolderImpactPendingItem::Kind::Started:
+			pDoc->SetMerge20FolderImpactStarted(item.relPath);
+			break;
+		case Merge20FolderImpactPendingItem::Kind::Done:
+			pDoc->SetMerge20FolderImpactResult(item.relPath, item.summary.hitCount, item.summary.filesAffected, item.summary.limitReached);
+			break;
+		case Merge20FolderImpactPendingItem::Kind::Finished:
+		{
+			// One log line for the run (D10's measure line
+			// precedent): the B6 measurement record for the
+			// folder-level aggregation (acceptance (d)).
+			std::string line = "Merge20 folder impact: " + std::to_string(item.filesDone) +
+				" files, " + std::to_string(item.totalHits) + " hits, " +
+				std::to_string(item.elapsedMs) + " ms";
+			RootLogger::Info(line);
+			break;
+		}
+		}
+	}
+	ctxt.ResumeMerge20FileListNotify();
+	return 0;
 }
 
 /**
