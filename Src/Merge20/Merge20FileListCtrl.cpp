@@ -26,6 +26,7 @@
 #include "StdAfx.h"
 #include "Merge20/Merge20FileListCtrl.h"
 #include "Merge20/Merge20FileListFilter.h"
+#include "Merge20/Merge20FileListHierarchy.h"
 #include "DiffContext.h"
 #include "DirViewColItems.h"
 #include "OptionsMgr.h"
@@ -42,19 +43,22 @@ namespace
 	/** @brief Column widths (px), in display order. The panel is
 	 * 480px wide by default, so the list scrolls horizontally
 	 * until the user widens it; the file name gets the most room,
-	 * the three count columns are narrow numbers. The eight
-	 * columns (714px) are slightly narrower than the six P1
-	 * columns were (742px), so the panel does not get wider. */
-	const int Merge20FileListColWidths[8] =
+	 * the three count columns are narrow numbers. The nine
+	 * columns (794px) stay inside the 800px panel cap (P5a), so
+	 * the P5d folder column costs no extra width: the file name
+	 * is wider (the depth indent eats room) and the action,
+	 * risk, count and review columns are a little narrower. */
+	const int Merge20FileListColWidths[9] =
 	{
 		48, // selection (checkbox glyph, centred)
-		160, // file name
-		140, // action category
-		64, // risk (centred)
-		64, // missing lines (H-LIST)
-		64, // changed lines (H-LIST)
-		64, // added lines (H-LIST)
-		110, // review state
+		180, // file name (P5d: wider, the depth indent eats room)
+		110, // folder (P5d: parent path)
+		120, // action category
+		56, // risk (centred)
+		60, // missing lines (H-LIST)
+		60, // changed lines (H-LIST)
+		60, // added lines (H-LIST)
+		100, // review state
 	};
 	/** @brief High-risk emphasis (P-R2): red text in the Risk cell.
 	 * The folder list has no such emphasis (see the header comment). */
@@ -81,7 +85,7 @@ CMerge20FileListCtrl::~CMerge20FileListCtrl()
 }
 
 /**
- * @brief Insert the eight P1 columns (call once, after Create).
+ * @brief Insert the nine columns (call once, after Create).
  *
  * Header texts reuse the folder compare list's msgids
  * ("Include in Output", "Filename", "Action Category", "Risk",
@@ -90,7 +94,8 @@ CMerge20FileListCtrl::~CMerge20FileListCtrl()
  * [Wiz] mark W1 put on the Merge20 headers. The three count
  * columns reuse the CSV header msgids, so they carry no [Wiz]
  * mark (see DirViewColItems.cpp: the same msgids render the CSV
- * header line).
+ * header line). The P5d "Folder" header is a new Merge20 msgid
+ * (panel-only, so its Japanese text carries the [Wiz] mark).
  */
 void CMerge20FileListCtrl::SetupColumns()
 {
@@ -104,6 +109,7 @@ void CMerge20FileListCtrl::SetupColumns()
 		LVCFMT_CENTER,
 		LVCFMT_LEFT,
 		LVCFMT_LEFT,
+		LVCFMT_LEFT,
 		LVCFMT_CENTER,
 		LVCFMT_RIGHT,
 		LVCFMT_RIGHT,
@@ -114,6 +120,7 @@ void CMerge20FileListCtrl::SetupColumns()
 	{
 		_("Include in Output"),
 		_("Filename"),
+		_("Folder"),
 		_("Action Category"),
 		_("Risk"),
 		_("Missing lines"),
@@ -139,6 +146,7 @@ void CMerge20FileListCtrl::UpdateColumnHeaders()
 	{
 		_("Include in Output"),
 		_("Filename"),
+		_("Folder"),
 		_("Action Category"),
 		_("Risk"),
 		_("Missing lines"),
@@ -180,6 +188,10 @@ void CMerge20FileListCtrl::Refresh()
 			Row row;
 			row.output = Merge20CsvGetOutputText(m_pCtxt, di);
 			row.fileName = Merge20CsvGetFileNameText(m_pCtxt, di);
+			// P5d: parent path (Merge20CsvGetDirText), so
+			// same-named files in different folders can be told
+			// apart; ".\" at the root.
+			row.folder = Merge20CsvGetDirText(m_pCtxt, di);
 			row.action = Merge20CsvGetActionText(m_pCtxt, di);
 			row.risk = Merge20CsvGetRiskText(m_pCtxt, di);
 			row.missing = Merge20CsvGetMissingText(m_pCtxt, di);
@@ -201,14 +213,13 @@ void CMerge20FileListCtrl::Refresh()
 			row.classified = state.classified;
 			row.actionCategory = state.action;
 			row.hasChildren = di.HasChildren();
-			// P2: fold markers on directory rows with children
-			// (U+25BE unfolded, U+25B8 folded), as the panel's own
-			// display prefix; the S6 wrapper value is untouched.
-			if (row.isDirectory && row.hasChildren)
-			{
-				const bool collapsed = m_collapsed.count(relPath) != 0;
-				row.fileName = (collapsed ? _T("\x25B8 ") : _T("\x25BE ")) + row.fileName;
-			}
+			// P5d: hierarchy decoration of the file name (depth
+			// indent, fold marker on directories with children,
+			// trailing "/" on every directory row) is built by
+			// the pure module; the S6 wrapper value is untouched.
+			row.fileName = Merge20BuildFileListDisplayName(
+				row.depth, row.isDirectory, row.hasChildren,
+				m_collapsed.count(relPath) != 0, row.fileName);
 			// H-SIMPLE (coverage H-05/H-28): the [Simple] badge next
 			// to the file name in the compare window's file list, as
 			// the HTML tool shows it next to the file name. The
@@ -545,6 +556,9 @@ void CMerge20FileListCtrl::OnGetdispinfo(NMHDR* pNMHDR, LRESULT* pResult)
 	case COL_FILENAME:
 		pText = &row.fileName;
 		break;
+	case COL_FOLDER:
+		pText = &row.folder;
+		break;
 	case COL_ACTION:
 		pText = &row.action;
 		break;
@@ -673,6 +687,12 @@ void CMerge20FileListCtrl::OnDblclk(NMHDR* pNMHDR, LRESULT* pResult)
  * the open request to the frame (async), so this synchronous send
  * returns while the control still exists, even though opening a
  * file closes this frame once the posted message is pumped.
+ * P5d exception: a single click on the fold marker (the U+25BE /
+ * U+25B8 at the start of a directory row's file name) folds or
+ * unfolds that folder here, in the control - the bar never sees
+ * it, because only the control has the click point (NM_CLICK
+ * ptAction) the hit test needs. The double-click path
+ * (OnDblclk) stays as it was.
  */
 void CMerge20FileListCtrl::OnClick(NMHDR* pNMHDR, LRESULT* pResult)
 {
@@ -684,6 +704,37 @@ void CMerge20FileListCtrl::OnClick(NMHDR* pNMHDR, LRESULT* pResult)
 		return;
 	if (iSubItem < 0 || iSubItem >= COL_COUNT)
 		return;
+	// P5d: a single click on the fold marker of a directory row
+	// with children folds or unfolds it (the double-click path
+	// stays). The marker zone is measured with the list font, so
+	// the depth indent is accounted for; anywhere else on the
+	// row falls through to the bar as before (directory rows do
+	// nothing there). The row is copied first: SetCollapsed()
+	// refreshes and rebuilds m_rows, which would dangle the
+	// reference below.
+	if (iSubItem == COL_FILENAME)
+	{
+		const Row rowCopy = m_rows[static_cast<size_t>(iItem)];
+		if (rowCopy.isDirectory && rowCopy.hasChildren)
+		{
+			CRect rcLabel;
+			if (GetSubItemRect(iItem, COL_FILENAME, LVIR_LABEL, rcLabel))
+			{
+				CClientDC dc(this);
+				CFont* pOldFont = dc.SelectObject(GetFont());
+				const String indent(rowCopy.depth > 0 ? static_cast<size_t>(rowCopy.depth) * kMerge20FileListIndentSpacesPerDepth : 0, _T(' '));
+				const int indentWidth = dc.GetTextExtent(indent.c_str(), static_cast<int>(indent.size())).cx;
+				const String marker = m_collapsed.count(rowCopy.relPath) != 0 ? _T("\x25B8 ") : _T("\x25BE ");
+				const int markerWidth = dc.GetTextExtent(marker.c_str(), static_cast<int>(marker.size())).cx;
+				dc.SelectObject(pOldFont);
+				if (Merge20IsFoldMarkerHit(pNM->ptAction.x, rcLabel.left, indentWidth, markerWidth))
+				{
+					SetCollapsed(rowCopy.relPath, m_collapsed.count(rowCopy.relPath) == 0);
+					return;
+				}
+			}
+		}
+	}
 	CWnd* pParent = GetParent();
 	if (pParent != nullptr && pParent->GetSafeHwnd() != nullptr)
 		pParent->SendMessage(WM_MERGE20_FILELIST_ROW_CLICK, static_cast<WPARAM>(iItem), static_cast<LPARAM>(iSubItem));

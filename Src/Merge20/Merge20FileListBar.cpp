@@ -1555,8 +1555,11 @@ void CMerge20FileListBar::OpenRowFile(int row)
  * (P3, P-R7/P-R8): dispatch by column. The output column toggles
  * the flag (the S2 folder-list behaviour), the review column cycles
  * the state (the Space behaviour), any other column opens the file.
- * Directory rows do nothing on a single click (folding stays on
- * double-click, P2).
+ * Directory rows do nothing on a single click here (folding stays
+ * on double-click, P2): the P5d single-click fold on the marker
+ * never reaches this handler, the control consumes it in OnClick
+ * (only the control has the click point the hit test needs), so
+ * this early return only covers non-marker clicks.
  */
 LRESULT CMerge20FileListBar::OnRowClick(WPARAM wParam, LPARAM lParam)
 {

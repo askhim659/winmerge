@@ -15,7 +15,10 @@
  *
  * P1 columns (design section 12.3 P-R1): selection (output
  * checkbox glyph), file name, action category, risk, old/changed/
- * new counts (three columns, H-LIST), review state. Every display
+ * new counts (three columns, H-LIST), review state. P5d adds the
+ * folder column (parent path, Merge20CsvGetDirText) after the file
+ * name, so same-named files in different folders can be told
+ * apart. Every display
  * value reuses the S6 wrappers (Merge20CsvGet*Text), so the panel
  * shows exactly what the folder compare list shows. The three
  * count columns reuse the folder compare list's new columns
@@ -97,6 +100,7 @@ public:
 	{
 		String output; /**< Output checkbox glyph (empty for directories) */
 		String fileName;
+		String folder; /**< P5d: parent path (Merge20CsvGetDirText), ".\" at the root */
 		String action;
 		String risk;
 		String missing; /**< Missing-in-new (deleted) lines (H-LIST) */
@@ -118,7 +122,8 @@ public:
 	void SetDiffContext(const CDiffContext* pCtxt) { m_pCtxt = pCtxt; }
 	/** @brief Rebuild the cached rows from the context. */
 	void Refresh();
-	/** @brief Insert the eight P1 columns (call once, after Create). */
+	/** @brief Insert the nine columns (eight P1 + the P5d folder
+	 * column; call once, after Create). */
 	void SetupColumns();
 	/** @brief Re-apply the column header texts (language change). */
 	void UpdateColumnHeaders();
@@ -194,7 +199,8 @@ public:
 	enum Column
 	{
 		COL_OUTPUT = 0, /**< Selection: output checkbox glyph */
-		COL_FILENAME, /**< File name */
+		COL_FILENAME, /**< File name (P5d: depth indent, fold marker, "/" on directories) */
+		COL_FOLDER, /**< P5d: parent path (Merge20CsvGetDirText) */
 		COL_ACTION, /**< Action category */
 		COL_RISK, /**< Risk level */
 		COL_MISSING, /**< Missing-in-new (deleted) lines (H-LIST) */

@@ -7209,6 +7209,11 @@ msgstr "旧のみ"
 msgid "New only"
 msgstr "新のみ"
 
+#. Merge20 (P5d): file-list panel "Folder" column (parent path)
+#: Src/Merge20/Merge20FileListCtrl.cpp
+msgid "Folder"
+msgstr "【Wiz】フォルダ"
+
 #. Merge20 (S1): folder compare "Review State" column and its five states
 #: Src/DirViewColItems.cpp
 msgid "Review State"
