@@ -1060,7 +1060,9 @@
     <ClInclude Include="Merge20\Merge20FileListCtrl.h" />
     <ClInclude Include="Merge20\Merge20FileListFilter.h" />
     <ClInclude Include="Merge20\Merge20FileListHierarchy.h" />
+    <ClInclude Include="Merge20\Merge20FileListLayout.h" />
     <ClInclude Include="Merge20\Merge20FileListRefresh.h" />
+    <ClInclude Include="Merge20\Merge20FileListSelect.h" />
     <ClInclude Include="Merge20\Merge20FilterDeck.h" />
     <ClInclude Include="Merge20\Merge20FilterDeckBar.h" />
     <ClInclude Include="Merge20\Merge20FileStates.h" />
@@ -1444,7 +1446,17 @@
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
+    <ClCompile Include="Merge20\Merge20FileListLayout.cpp">
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
     <ClCompile Include="Merge20\Merge20FileListRefresh.cpp">
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="Merge20\Merge20FileListSelect.cpp">
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
