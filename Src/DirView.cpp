@@ -4966,7 +4966,7 @@ LRESULT CDirView::OnMerge20FolderImpact(WPARAM /*wParam*/, LPARAM /*lParam*/)
 			pDoc->SetMerge20FolderImpactStarted(item.relPath);
 			break;
 		case Merge20FolderImpactPendingItem::Kind::Done:
-			pDoc->SetMerge20FolderImpactResult(item.relPath, item.summary);
+			pDoc->SetMerge20FolderImpactResult(item.relPath, item.summary.hitCount, item.summary.filesAffected, item.summary.limitReached);
 			break;
 		case Merge20FolderImpactPendingItem::Kind::Finished:
 		{
