@@ -744,6 +744,9 @@
     <ClCompile Include="Merge20\Merge20Slim.cpp">
       <Filter>Merge20</Filter>
     </ClCompile>
+    <ClCompile Include="Merge20\Merge20OpenCheck.cpp">
+      <Filter>Merge20</Filter>
+    </ClCompile>
     <ClCompile Include="Merge20\Merge20CloseWarn.cpp">
       <Filter>Merge20</Filter>
     </ClCompile>
@@ -1764,6 +1767,9 @@
       <Filter>Merge20</Filter>
     </ClInclude>
     <ClInclude Include="Merge20\Merge20Slim.h">
+      <Filter>Merge20</Filter>
+    </ClInclude>
+    <ClInclude Include="Merge20\Merge20OpenCheck.h">
       <Filter>Merge20</Filter>
     </ClInclude>
     <ClInclude Include="Merge20\Merge20CloseWarn.h">

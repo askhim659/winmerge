@@ -4861,17 +4861,25 @@ void CDirView::Merge20OpenFileAtLine(const Merge20GrepHit& hit)
 /**
  * @brief Merge20 (Panel P3, design section 12.7): open one folder item
  * in a file compare (P-R7). The panel's row click goes through
- * CDirDoc::Merge20MoveToFile, which closes the current file compare
- * first. The open itself is Merge20OpenFileQuiet; an item hidden by
- * the current folder filter cannot be opened, and the same message
- * as the Grep jump explains why instead of opening row 0.
+ * CDirDoc::Merge20MoveToFile, which opens the target first and only
+ * then closes the current file compare (P5c). The open itself is
+ * Merge20OpenFileQuiet; an item hidden by the current folder filter
+ * cannot be opened, and the same message as the Grep jump explains
+ * why instead of opening row 0.
+ * @return False when the item is hidden by the current filter (the
+ *         message box is shown); true once the selection was opened,
+ *         which does not yet prove the file load succeeded (a failed
+ *         load destroys the new frame again: the caller verifies
+ *         the open through the open docs before closing anything).
  */
-void CDirView::Merge20OpenFile(const DIFFITEM& di)
+bool CDirView::Merge20OpenFile(const DIFFITEM& di)
 {
 	if (!Merge20OpenFileQuiet(di))
 	{
 		AfxMessageBox(_("Cannot open the file because it is hidden by the current filter.").c_str(), MB_ICONINFORMATION);
+		return false;
 	}
+	return true;
 }
 
 /**

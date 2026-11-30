@@ -1526,7 +1526,13 @@ LRESULT CMergeEditFrame::OnMerge20FileListOpenFile(WPARAM /*wParam*/, LPARAM /*l
 		return 0;
 	const DIFFITEM* pItem = pDirDoc->Merge20FindItemByRelPath(relPath);
 	if (pItem == nullptr)
+	{
+		// (P5c) The row is gone (removed by a rescan between the
+		// click and this handler). Say so instead of failing
+		// silently: the panel row the user clicked opens nothing.
+		AfxMessageBox(strutils::format_string1(_("File not found: %1"), relPath).c_str(), MB_ICONINFORMATION);
 		return 0;
+	}
 	pDirDoc->Merge20MoveToFile(m_pMergeDoc, *pItem);
 	return 0;
 }
