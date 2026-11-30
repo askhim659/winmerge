@@ -76,8 +76,12 @@ namespace
 	constexpr LONG Merge20FileListDefaultWidth = 480;
 	/** @brief Narrowest usable width (file names stay readable). */
 	constexpr LONG Merge20FileListMinWidth = 160;
-	/** @brief Widest allowed width (the file panes keep their area). */
-	constexpr LONG Merge20FileListMaxWidth = 600;
+	/** @brief Widest allowed width (P5a: 600 -> 800). The eight
+	 * columns total 714px; with the vertical scrollbar (~17px) and
+	 * the sizing edges (~10px) about 740px is needed to show them
+	 * all without horizontal scrolling. 800 leaves headroom while
+	 * the file panes keep their area. */
+	constexpr LONG Merge20FileListMaxWidth = 800;
 	/** @brief Height of the count line at the top of the bar (P1). */
 	constexpr LONG Merge20FileListCountHeight = 22;
 	/** @brief Height of the high-risk remainder line (B4): same as
@@ -198,7 +202,12 @@ int CMerge20FileListBar::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 	// Left-docked sizing edges (CLocationBar precedent). No
 	// SCBS_SIZECHILD: see the file header comment.
-	SetSCBStyle(SCBS_EDGELEFT | SCBS_EDGERIGHT);
+	// P5a: SCBS_SHOWEDGES makes the base OnNcPaint draw the 5px
+	// sizing edges as 3D rects, so the drag grip on the right edge
+	// is visible instead of an invisible 5px strip. The base
+	// CalcLayout already deflates the client area for painted
+	// edges, so no child is clipped by them.
+	SetSCBStyle(SCBS_EDGELEFT | SCBS_EDGERIGHT | SCBS_SHOWEDGES);
 
 	// Explicit initial size (D1 lesson): an empty sizing bar must
 	// not take its size from layout defaults.
@@ -358,13 +367,19 @@ void CMerge20FileListBar::LoadState(LPCTSTR lpszProfileName)
  * Clamping the returned size keeps all the base row negotiation and
  * only caps the width; the bar is only ever docked left or right
  * (EnableDocking LEFT|RIGHT), so the horizontal branch is left to
- * the base.
+ * the base. P5a: the clamped width is written back to m_szVert.cx,
+ * so the member, the displayed size and the saved size agree
+ * (before, a drag past the cap left display 600 / member 700 /
+ * saved 700).
  */
 CSize CMerge20FileListBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
 {
 	CSize size = CSizingControlBarCF::CalcFixedLayout(bStretch, bHorz);
 	if (!bHorz)
+	{
 		size.cx = (std::max)(Merge20FileListMinWidth, (std::min)(size.cx, Merge20FileListMaxWidth));
+		m_szVert.cx = size.cx;
+	}
 	return size;
 }
 
