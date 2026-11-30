@@ -219,3 +219,80 @@ TEST(Merge20FileListNotify, RemoveThenReaddFires)
 	ctxt.SetMerge20ReviewState(_T("m.txt"), ReviewState::HOLD);
 	EXPECT_EQ(nCalls, 1);
 }
+
+// Merge20 (Panel P5e, D-5): stashing diff judgments notifies the
+// panel when the stored judgments changed (a B1 conclusion made
+// in an open file compare reaches the B4 remainder line).
+TEST(Merge20FileListNotify, DiffJudgmentsNotifyOnChange)
+{
+	CDiffContext ctxt(PathContext(), CMP_CONTENT);
+	int nCalls = 0;
+	ctxt.SetMerge20FileListNotifyCallback([&nCalls]() { ++nCalls; });
+	Merge20DiffJudgment first;
+	first.diffIdx = 0;
+	first.op = 4;
+	first.conclusion = 1; // UseOld
+	ctxt.SetMerge20DiffJudgments(_T("n.txt"), { first });
+	EXPECT_EQ(nCalls, 1);
+	// A different conclusion is another change: notify again.
+	Merge20DiffJudgment second = first;
+	second.conclusion = 2; // UseNew
+	ctxt.SetMerge20DiffJudgments(_T("n.txt"), { second });
+	EXPECT_EQ(nCalls, 2);
+	// Clearing the judgments (empty stash) is a change too.
+	ctxt.SetMerge20DiffJudgments(_T("n.txt"), {});
+	EXPECT_EQ(nCalls, 3);
+}
+
+// Merge20 (Panel P5e, D-5): stashing identical judgments stays
+// silent, so a panel refresh that re-stashes the same judgments
+// (GetMerge20CloseWarnCounts refreshes them on every refresh)
+// cannot re-trigger a refresh. Every field counts: a changed
+// source pane or line range is a change, an identical copy is
+// not.
+TEST(Merge20FileListNotify, DiffJudgmentsIdenticalStashIsSilent)
+{
+	CDiffContext ctxt(PathContext(), CMP_CONTENT);
+	int nCalls = 0;
+	ctxt.SetMerge20FileListNotifyCallback([&nCalls]() { ++nCalls; });
+	Merge20DiffJudgment judgment;
+	judgment.diffIdx = 1;
+	judgment.op = 4;
+	judgment.begin[0] = 10;
+	judgment.end[0] = 12;
+	judgment.state = 2;
+	judgment.srcPanes = { 0 };
+	judgment.conclusion = 3; // UseBoth
+	ctxt.SetMerge20DiffJudgments(_T("o.txt"), { judgment });
+	EXPECT_EQ(nCalls, 1);
+	// The identical stash (the steady-state panel refresh) is silent.
+	ctxt.SetMerge20DiffJudgments(_T("o.txt"), { judgment });
+	EXPECT_EQ(nCalls, 1);
+	// A changed source pane is a change after all.
+	Merge20DiffJudgment changed = judgment;
+	changed.srcPanes = { 1 };
+	ctxt.SetMerge20DiffJudgments(_T("o.txt"), { changed });
+	EXPECT_EQ(nCalls, 2);
+	// And the identical stash of the new value is silent again.
+	ctxt.SetMerge20DiffJudgments(_T("o.txt"), { changed });
+	EXPECT_EQ(nCalls, 2);
+}
+
+// Merge20 (Panel P5e, D-5): a changed stash while suspended
+// coalesces into the single resume notification, like every
+// other setter.
+TEST(Merge20FileListNotify, DiffJudgmentsSuspendedChangeNotifiesOnceOnResume)
+{
+	CDiffContext ctxt(PathContext(), CMP_CONTENT);
+	int nCalls = 0;
+	ctxt.SetMerge20FileListNotifyCallback([&nCalls]() { ++nCalls; });
+	ctxt.SuspendMerge20FileListNotify();
+	Merge20DiffJudgment judgment;
+	judgment.diffIdx = 0;
+	judgment.conclusion = 5; // Keep
+	ctxt.SetMerge20DiffJudgments(_T("p.txt"), { judgment });
+	EXPECT_EQ(nCalls, 0);
+	ctxt.ResumeMerge20FileListNotify();
+	EXPECT_EQ(nCalls, 1);
+}
+
