@@ -651,6 +651,9 @@
     <ClCompile Include="Merge20\Merge20FileListFilter.cpp">
       <Filter>Merge20</Filter>
     </ClCompile>
+    <ClCompile Include="Merge20\Merge20FileListHierarchy.cpp">
+      <Filter>Merge20</Filter>
+    </ClCompile>
     <ClCompile Include="Merge20\Merge20FileListRefresh.cpp">
       <Filter>Merge20</Filter>
     </ClCompile>
@@ -1686,6 +1689,9 @@
       <Filter>Merge20</Filter>
     </ClInclude>
     <ClInclude Include="Merge20\Merge20FileListFilter.h">
+      <Filter>Merge20</Filter>
+    </ClInclude>
+    <ClInclude Include="Merge20\Merge20FileListHierarchy.h">
       <Filter>Merge20</Filter>
     </ClInclude>
     <ClInclude Include="Merge20\Merge20FileListRefresh.h">
