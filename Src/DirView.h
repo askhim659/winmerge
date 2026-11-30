@@ -148,10 +148,13 @@ public:
 	bool Merge20GetFilePosition(const DIFFITEM& di, int& nPos, int& nTotal, bool bTodoOnly) const;
 	// Merge20 (Panel P3, design section 12.7): open one folder item
 	// in a file compare (P-R7). The panel's row click goes through
-	// CDirDoc::Merge20MoveToFile, which closes the current file
-	// compare first; this is the selection step, mirroring
-	// Merge20OpenFileAtLine (Grep jump).
-	void Merge20OpenFile(const DIFFITEM& di);
+	// CDirDoc::Merge20MoveToFile, which opens the target first and
+	// only then closes the current file compare (P5c); this is the
+	// selection step, mirroring Merge20OpenFileAtLine (Grep jump).
+	// Returns false when the item is hidden by the current filter
+	// (the message box is shown); true once the selection was
+	// opened, which does not yet prove the file load succeeded.
+	bool Merge20OpenFile(const DIFFITEM& di);
 	// Merge20 (best-workflow B12): same as Merge20OpenFile, but
 	// silent: false when the item is hidden by the current filter,
 	// with no message box. The session resume uses it so a target
