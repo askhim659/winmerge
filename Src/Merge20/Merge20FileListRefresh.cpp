@@ -16,10 +16,17 @@
 #include "pch.h"
 #include "Merge20/Merge20FileListRefresh.h"
 
-Merge20FileListRefreshPlan Merge20FileListRefreshDecidePlan(bool barVisible)
+Merge20FileListRefreshPlan Merge20FileListRefreshDecidePlan(bool barVisible, bool searchChanged /*= false*/)
 {
 	Merge20FileListRefreshPlan plan;
 	plan.rebuildData = true;
 	plan.applyLayout = barVisible;
+	// Merge20 (Panel P5f, D-4): a search-only refresh rebuilds the
+	// rows, the count line and the selection, but skips the B4
+	// remainder recompute. The B4 count walks every DIFFITEM
+	// (CDirDoc::GetMerge20CloseWarnCounts), while the search filter
+	// only hides rows: it cannot change the all-files count, so
+	// rescanning it on every keystroke is pure cost.
+	plan.updateHighRiskRemain = !searchChanged;
 	return plan;
 }

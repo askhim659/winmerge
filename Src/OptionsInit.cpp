@@ -300,6 +300,9 @@ void Init(COptionsMgr *pOptions)
 	pOptions->InitOption(OPT_MERGE20_FILELIST_RISK_FILTER, -1, -1, 2);
 	pOptions->InitOption(OPT_MERGE20_FILELIST_COLLAPSED, _T(""));
 	pOptions->InitOption(OPT_MERGE20_FILELIST_SLIM, false);
+	// Merge20 (Panel P5f, D-10): the panel column widths, empty =
+	// the SetupColumns defaults.
+	pOptions->InitOption(OPT_MERGE20_FILELIST_COLUMN_WIDTHS, _T(""));
 	pOptions->InitOption(OPT_MERGE20_FOCUS_DOCK_HEIGHT, 0);
 	pOptions->InitOption(OPT_MERGE20_GREP_HISTORY, _T(""));
 	// Merge20 (S0-F1): version 2 appends the excluded-lines column

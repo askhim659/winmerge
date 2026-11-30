@@ -278,7 +278,18 @@ void CDiffContext::ApplyMerge20ReviewState(const DIFFITEM& di, ReviewState state
 	const String relPath = di.getItemRelativePath();
 	const ReviewState oldReview = GetMerge20ReviewState(relPath);
 	const bool bOldInclude = GetMerge20IncludeInOutput(di);
-	SetMerge20ReviewState(di, state);
+	// Merge20 (Panel P5f, D-12): set the review state without
+	// notifying here. The old code called SetMerge20ReviewState
+	// (which notifies) and then notified again after the output
+	// linkage below, so one review change posted two refreshes
+	// (the double notification §38.2 recorded as intentional).
+	// The state set itself is inlined (including the initial
+	// output-flag seeding SetMerge20ReviewState does), and the
+	// single notification below carries the final state, review
+	// state and output flag together.
+	if (!m_merge20FileStates.HasState(relPath))
+		m_merge20FileStates.GetOrCreateState(relPath).includeInOutput = IsMerge20InitialIncludeInOutput(*this, di);
+	m_merge20FileStates.SetReviewState(relPath, state);
 	Merge20FileState& st = m_merge20FileStates.GetOrCreateState(di.getItemRelativePath());
 	switch (state)
 	{
@@ -297,8 +308,7 @@ void CDiffContext::ApplyMerge20ReviewState(const DIFFITEM& di, ReviewState state
 	default:
 		break;
 	}
-	// The output flag above changed after SetMerge20ReviewState
-	// already notified, so notify once more with the final state.
+	// The single notification, with the final state.
 	NotifyMerge20FileListChanged();
 	if (bRecordUndo)
 	{

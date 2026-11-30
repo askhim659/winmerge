@@ -37,4 +37,27 @@ TEST(Merge20FileListRefresh, VisibleRebuildsAndLaysOut)
 	const Merge20FileListRefreshPlan plan = Merge20FileListRefreshDecidePlan(true);
 	EXPECT_TRUE(plan.rebuildData);
 	EXPECT_TRUE(plan.applyLayout);
+	EXPECT_TRUE(plan.updateHighRiskRemain);
+}
+
+// Merge20 (Panel P5f, D-4): a search-only refresh still rebuilds
+// the rows, the count line and the selection (the displayed rows
+// changed), but it must not recompute the B4 remainder: the
+// search filter only hides rows, so the all-files B4 count cannot
+// have changed, and the full DirDoc rescan must not run on every
+// keystroke.
+TEST(Merge20FileListRefresh, SearchSkipsHighRiskRemain)
+{
+	const Merge20FileListRefreshPlan plan = Merge20FileListRefreshDecidePlan(true, true);
+	EXPECT_TRUE(plan.rebuildData);
+	EXPECT_TRUE(plan.applyLayout);
+	EXPECT_FALSE(plan.updateHighRiskRemain);
+}
+
+TEST(Merge20FileListRefresh, SearchWhileHiddenStillRebuildsData)
+{
+	const Merge20FileListRefreshPlan plan = Merge20FileListRefreshDecidePlan(false, true);
+	EXPECT_TRUE(plan.rebuildData);
+	EXPECT_FALSE(plan.applyLayout);
+	EXPECT_FALSE(plan.updateHighRiskRemain);
 }

@@ -27,6 +27,10 @@
  *   hidden bar would lay out against a zero-size client area.
  *   The next visible refresh applies them; showing the bar goes
  *   through OnBarCheck, which refreshes again.
+ * - the B4 remainder recompute is skipped for a search-only
+ *   refresh (P5f, D-4): the search filter only hides rows, so it
+ *   cannot change the all-files B4 count, and the full DirDoc
+ *   rescan behind it must not run on every keystroke.
  */
 #pragma once
 
@@ -37,11 +41,13 @@ struct Merge20FileListRefreshPlan
 {
 	bool rebuildData = false; /**< Rebuild the rows, the count text and the selection. Always true. */
 	bool applyLayout = false; /**< Show/hide the child controls and lay them out. True exactly while the bar is visible. */
+	bool updateHighRiskRemain = true; /**< Recompute the B4 remainder line (P5f, D-4). False for a search-only refresh: the search filter cannot change the all-files B4 count, so the full DirDoc rescan is skipped. */
 };
 
 /**
  * @brief Decide which refresh steps run.
  * @param [in] barVisible Whether the panel bar is currently visible (CWnd::IsWindowVisible).
+ * @param [in] searchChanged True when this refresh was triggered by a search-text change (P5f, D-4): the rows, the count line and the selection still rebuild, but the B4 remainder is left alone.
  * @return The refresh plan; rebuildData is always true.
  */
-Merge20FileListRefreshPlan Merge20FileListRefreshDecidePlan(bool barVisible);
+Merge20FileListRefreshPlan Merge20FileListRefreshDecidePlan(bool barVisible, bool searchChanged = false);

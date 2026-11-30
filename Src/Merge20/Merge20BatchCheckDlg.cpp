@@ -44,6 +44,13 @@ BOOL Merge20BatchCheckDlg::OnInitDialog()
 	// Start with nothing selected, as in the HTML popup (selRev starts empty).
 	for (int i = 0; i < 5; ++i)
 		CheckDlgButton(Merge20BatchCheckIDs[i], BST_UNCHECKED);
+	// Merge20 (Panel P5f, D-13): "Clear all" unchecks every file
+	// in the comparison, not only the displayed ones (the counts
+	// above are the displayed rows, S3), so the button says so:
+	// the old label read like the displayed-rows "Check all
+	// displayed" next to it. The behaviour is unchanged (S3).
+	SetDlgItemText(IDC_MERGE20_BATCH_CLEAR_ALL,
+		_("Clear all checks (whole comparison)").c_str());
 	UpdateCount();
 	return TRUE;
 }

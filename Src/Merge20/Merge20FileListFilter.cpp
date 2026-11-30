@@ -164,3 +164,30 @@ std::set<String> Merge20SplitCollapsedPaths(const String& text)
 	}
 	return paths;
 }
+
+bool Merge20FileListIsFilterActive(const String& searchText, int actionFilter, int riskFilter)
+{
+	return !strutils::trim_ws(searchText).empty() || actionFilter >= 0 || riskFilter >= 0;
+}
+
+String Merge20JoinColumnWidths(const std::vector<int>& widths)
+{
+	String text;
+	for (const int width : widths)
+	{
+		if (!text.empty())
+			text += _T(' ');
+		text += strutils::to_str(width);
+	}
+	return text;
+}
+
+std::vector<int> Merge20SplitColumnWidths(const String& text)
+{
+	std::vector<int> widths;
+	std::basic_istringstream<tchar_t> ss(text);
+	int width = 0;
+	while (ss >> width)
+		widths.push_back(width);
+	return widths;
+}

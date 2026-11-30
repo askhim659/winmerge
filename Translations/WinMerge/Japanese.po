@@ -7304,6 +7304,11 @@ msgstr "【Wiz】表示分すべてチェック"
 msgid "Clear all checks"
 msgstr "【Wiz】全解除"
 
+#. Merge20 (Panel P5f, D-13): batch-check dialog button, whole-comparison scope stated
+#: Src/Merge20/Merge20BatchCheckDlg.cpp
+msgid "Clear all checks (whole comparison)"
+msgstr "【Wiz】全解除（比較全体）"
+
 #. Merge20 (S3): folder compare context menu
 #: Src/DirView.cpp
 msgid "Batch check..."
@@ -11769,6 +11774,11 @@ msgstr "【Wiz】出力を切り替える"
 #: Src/Merge20/Merge20FileListBar.cpp
 msgid "Slim view"
 msgstr "【Wiz】スリム表示"
+
+#. Merge20 (Panel P5f, D-9): slim-mode "filtered" note on the count line
+#: Src/Merge20/Merge20FileListBar.cpp
+msgid "Filtered"
+msgstr "【Wiz】フィルタ中"
 
 #. Merge20 (H-LIST): missing-lines column description (DirViewColItems.cpp)
 #: Src/DirViewColItems.cpp

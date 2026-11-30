@@ -12,11 +12,13 @@
  * frame registers a callback that posts MSG_MERGE20_FILELIST_REFRESH
  * to itself.
  *
- * Only the path-based setters are covered here: the DIFFITEM
- * overloads need a built DIFFITEM, and ApplyMerge20ReviewState
- * needs one too. The callback itself is setter-independent (one
- * shared NotifyMerge20FileListChanged), so the path-based
- * setters prove the mechanism.
+ * Only the path-based setters are covered here, plus
+ * ApplyMerge20ReviewState (P5f, D-12), which needs a built
+ * DIFFITEM: a default-constructed one with its first side's
+ * file name and size set, so getItemRelativePath() resolves.
+ * The callback itself is setter-independent (one shared
+ * NotifyMerge20FileListChanged), so the path-based setters prove
+ * the mechanism.
  *
  * This file is ASCII; the module is MFC-free, so these tests run in
  * the UnitTests runner on CI.
@@ -218,6 +220,32 @@ TEST(Merge20FileListNotify, RemoveThenReaddFires)
 	ctxt.AddMerge20FileListNotifyCallback(1, [&nCalls]() { ++nCalls; });
 	ctxt.SetMerge20ReviewState(_T("m.txt"), ReviewState::HOLD);
 	EXPECT_EQ(nCalls, 1);
+}
+
+// Merge20 (Panel P5f, D-12): ApplyMerge20ReviewState used to
+// notify twice (once from SetMerge20ReviewState, once after the
+// output-flag linkage), so one review change posted two panel
+// refreshes. It now notifies exactly once, with the final state:
+// the review state and the linked output flag together.
+TEST(Merge20FileListNotify, ApplyReviewStateNotifiesOnce)
+{
+	CDiffContext ctxt(PathContext(), CMP_CONTENT);
+	int nCalls = 0;
+	ctxt.SetMerge20FileListNotifyCallback([&nCalls]() { ++nCalls; });
+	DIFFITEM di;
+	di.diffFileInfo[0].filename = _T("a.txt");
+	di.diffFileInfo[0].size = 0;
+	ctxt.ApplyMerge20ReviewState(di, ReviewState::DONE);
+	EXPECT_EQ(nCalls, 1);
+	EXPECT_EQ(ctxt.GetMerge20ReviewState(_T("a.txt")), ReviewState::DONE);
+	// The DONE linkage (S2) turned the output flag back on.
+	EXPECT_TRUE(ctxt.GetMerge20IncludeInOutput(di));
+	// A second application notifies once as well, and the HOLD
+	// linkage turns the output flag off again.
+	ctxt.ApplyMerge20ReviewState(di, ReviewState::HOLD);
+	EXPECT_EQ(nCalls, 2);
+	EXPECT_EQ(ctxt.GetMerge20ReviewState(_T("a.txt")), ReviewState::HOLD);
+	EXPECT_FALSE(ctxt.GetMerge20IncludeInOutput(di));
 }
 
 // Merge20 (Panel P5e, D-5): stashing diff judgments notifies the

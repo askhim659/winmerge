@@ -453,7 +453,9 @@
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListCounts.cpp" />
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListFilter.cpp" />
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListHierarchy.cpp" />
+    <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListLayout.cpp" />
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListRefresh.cpp" />
+    <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListSelect.cpp" />
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FilterDeck.cpp" />
     <ClCompile Include="..\..\..\Src\Merge20\Merge20Classify.cpp" />
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FormXml.cpp" />
@@ -924,7 +926,17 @@
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
+    <ClCompile Include="..\Merge20\Merge20FileListLayout_test.cpp">
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
     <ClCompile Include="..\Merge20\Merge20FileListRefresh_test.cpp">
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="..\Merge20\Merge20FileListSelect_test.cpp">
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
@@ -1134,7 +1146,9 @@
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListCounts.h" />
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListFilter.h" />
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListHierarchy.h" />
+    <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListLayout.h" />
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListRefresh.h" />
+    <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListSelect.h" />
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FilterDeck.h" />
     <ClInclude Include="..\..\..\Src\Merge20\Merge20Classify.h" />
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FormXml.h" />

@@ -110,8 +110,14 @@ public:
 	 * The frame reads it to attach only once (see
 	 * CMergeEditFrame::RefreshFileListPanel). */
 	CDirDoc* GetDirDoc() const { return m_pDirDoc; }
-	/** @brief Rebuild the list from the folder document. No-op while hidden. */
-	void Refresh();
+	/** @brief Rebuild the list from the folder document. No-op while hidden.
+	 * @param [in] searchChanged True when this refresh was triggered
+	 *             by a search-text change (Panel P5f, D-4): the rows,
+	 *             the count line and the selection still rebuild,
+	 *             but the B4 remainder recompute is skipped (the
+	 *             search filter cannot change the all-files count).
+	 */
+	void Refresh(bool searchChanged = false);
 	void UpdateResources();
 	/** @brief Relative path of the file the compare window shows
 	 * (Panel P3, P-R7). The frame sets it before every Refresh();
@@ -223,7 +229,11 @@ private:
 	void ApplyRowReview(int row, ReviewState state);
 	/** @brief Cycle the review state of one displayed file row
 	 * (P3, P-R8): TODO -> DONE -> HOLD -> SPECIAL -> KEEP -> TODO,
-	 * the same order as Space in the folder compare list (S2). */
+	 * the same order as Space in the folder compare list (S2).
+	 * A review-column click cycles blindly, exactly like Space,
+	 * so the step that declares a high-risk file done (TODO ->
+	 * DONE) needs the same B14 confirmation as Space (Panel P5f,
+	 * D-6); a cancel changes nothing. */
 	void CycleRowReview(int row);
 	/** @brief Toggle the output flag of one displayed file row
 	 * (P3, P-R8), with the folder-view sync and a panel refresh. */
@@ -241,6 +251,19 @@ private:
 	 * folded-away top rows (LayoutChildren). Used by SetSlim
 	 * and by RestorePanelState. */
 	void ApplySlimState(bool slim);
+	/** @brief Set the count line text (Panel P5f, D-9): the
+	 * displayed/checked/unreviewed counts from the list, plus a
+	 * "filtered" note while slim mode hides the search and filter
+	 * tabs but a filter stays active. Used by Refresh() and by
+	 * UpdateResources(), so a language change keeps the note.
+	 * No-op without a folder document. */
+	void UpdateCountLine();
+	/** @brief Rows the tabs of one tab row use (Panel P5f, D-11):
+	 * the distinct tops of the tab item rects, through the pure
+	 * Merge20FileListTabRowCount decision. 1 when the control has
+	 * no items yet. The caller places the control with a
+	 * provisional height first, so all rows exist to measure. */
+	int MeasureTabRows(CTabCtrl& tabs) const;
 	/** @brief Owner-draw one filter tab (U5, HTML .pill.on):
 	 * the selected tab gets an accent border + opaque tinted
 	 * fill, unselected tabs a muted outline and muted text.

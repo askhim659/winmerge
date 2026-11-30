@@ -28,6 +28,7 @@
 #include "Merge20/Merge20FileListCounts.h"
 #include "Merge20/Merge20FileListFilter.h"
 #include "Merge20/Merge20FileListHierarchy.h"
+#include "Merge20/Merge20FileListSelect.h"
 #include "DiffContext.h"
 #include "DirViewColItems.h"
 #include "OptionsMgr.h"
@@ -464,8 +465,67 @@ const CMerge20FileListCtrl::Row* CMerge20FileListCtrl::GetDisplayedRow(int index
 }
 
 /**
+ * @brief Save the column widths (Panel P5f, D-10).
+ *
+ * The nine widths go to OPT_MERGE20_FILELIST_COLUMN_WIDTHS as
+ * one space-separated string (Merge20JoinColumnWidths, the
+ * folder list's SaveColumnWidths shape). While slim is on, the
+ * hidden columns sit at width 0, so their remembered widths
+ * (m_savedColWidths, what un-slimming restores) are saved
+ * instead: saving the live 0s would clobber the user's layout
+ * (the folder list's D9 guard, DirView::OnDestroy).
+ */
+void CMerge20FileListCtrl::SaveColumnWidths()
+{
+	COptionsMgr* pOptions = GetOptionsMgr();
+	if (pOptions == nullptr || GetSafeHwnd() == nullptr || GetHeaderCtrl() == nullptr)
+		return;
+	std::vector<int> widths;
+	for (int col = 0; col < COL_COUNT; ++col)
+	{
+		if (m_bSlim && col != COL_FILENAME && col != COL_REVIEW)
+			widths.push_back(m_savedColWidths[col]);
+		else
+			widths.push_back(GetColumnWidth(col));
+	}
+	pOptions->SaveOption(OPT_MERGE20_FILELIST_COLUMN_WIDTHS,
+		Merge20JoinColumnWidths(widths));
+}
+
+/**
+ * @brief Restore the column widths saved by SaveColumnWidths
+ * (Panel P5f, D-10).
+ *
+ * A stored value with the wrong count is ignored (the
+ * SetupColumns defaults stay), so a hand-edited or truncated
+ * value cannot half-apply; each width is clamped to 10-800px.
+ * The restored widths are remembered as well as applied, so a
+ * slim round trip keeps them. While slim is on, only the
+ * file-name and review columns take the width now; the hidden
+ * columns keep it remembered for un-slimming (the folder list's
+ * Merge20ApplyColumnSettings rule).
+ */
+void CMerge20FileListCtrl::RestoreColumnWidths()
+{
+	COptionsMgr* pOptions = GetOptionsMgr();
+	if (pOptions == nullptr || GetSafeHwnd() == nullptr || GetHeaderCtrl() == nullptr)
+		return;
+	const std::vector<int> widths = Merge20SplitColumnWidths(
+		pOptions->GetString(OPT_MERGE20_FILELIST_COLUMN_WIDTHS));
+	if (widths.size() != static_cast<size_t>(COL_COUNT))
+		return;
+	for (int col = 0; col < COL_COUNT; ++col)
+	{
+		const int width = (std::max)(10, (std::min)(widths[static_cast<size_t>(col)], 800));
+		m_savedColWidths[col] = width;
+		if (!m_bSlim || col == COL_FILENAME || col == COL_REVIEW)
+			SetColumnWidth(col, width);
+	}
+}
+
+/**
  * @brief Select the displayed row with this relative path and scroll
- * it into view (Panel P3, P-R7).
+ * it into view when the selection changes (Panel P3, P-R7).
  *
  * Called by the bar after every Refresh(), so the panel selection
  * always mirrors the file the compare window shows, even when a
@@ -474,17 +534,33 @@ const CMerge20FileListCtrl::Row* CMerge20FileListCtrl::GetDisplayedRow(int index
  * rescan), the selection is cleared instead of leaving a stale row
  * selected: the index a stale selection points at may be another
  * file after the rebuild.
+ *
+ * Merge20 (Panel P5f, D-7): the scroll (EnsureVisible) runs only
+ * when the selected file changes (Merge20FileListSelectNeeds-
+ * EnsureVisible). Before, every Refresh() scrolled back to the
+ * current file, even when the user had deliberately scrolled
+ * elsewhere and the selection had not moved.
  */
 void CMerge20FileListCtrl::SelectRowByRelPath(const String& relPath)
 {
 	if (relPath.empty())
 		return;
+	// The file the list has selected now: the control keeps its
+	// selection by index, and m_rows was just rebuilt in compare
+	// order, so the selected index still points at the same file
+	// unless a rescan moved it (in which case the selection
+	// genuinely changes and scrolling is right).
+	String selectedRelPath;
+	const int selected = GetSelectedRow();
+	if (selected >= 0 && selected < static_cast<int>(m_rows.size()))
+		selectedRelPath = m_rows[static_cast<size_t>(selected)].relPath;
 	for (int i = 0; i < static_cast<int>(m_rows.size()); ++i)
 	{
 		if (m_rows[static_cast<size_t>(i)].relPath == relPath)
 		{
 			SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-			EnsureVisible(i, FALSE);
+			if (Merge20FileListSelectNeedsEnsureVisible(selectedRelPath, relPath))
+				EnsureVisible(i, FALSE);
 			return;
 		}
 	}
