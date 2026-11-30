@@ -225,7 +225,13 @@
     <ClCompile Include="..\Merge20\Merge20FileListHierarchy_test.cpp">
       <Filter>Tests</Filter>
     </ClCompile>
+    <ClCompile Include="..\Merge20\Merge20FileListLayout_test.cpp">
+      <Filter>Tests</Filter>
+    </ClCompile>
     <ClCompile Include="..\Merge20\Merge20FileListRefresh_test.cpp">
+      <Filter>Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Merge20\Merge20FileListSelect_test.cpp">
       <Filter>Tests</Filter>
     </ClCompile>
     <ClCompile Include="..\Merge20\Merge20FilterDeck_test.cpp">
@@ -454,9 +460,15 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListHierarchy.cpp">
+    <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListLayout.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListRefresh.cpp">
+    <ClCompile Include="..\..\..\Src\Merge20\Merge20FileListSelect.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Src\Merge20\Merge20FilterDeck.cpp">
@@ -786,9 +798,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListHierarchy.h">
+    <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListLayout.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListRefresh.h">
+    <ClInclude Include="..\..\..\Src\Merge20\Merge20FileListSelect.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Src\Merge20\Merge20FilterDeck.h">
