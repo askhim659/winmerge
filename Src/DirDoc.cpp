@@ -1357,6 +1357,63 @@ void CDirDoc::SetMerge20Classification(const PathContext& paths, const Merge20Fi
 		if (nIdx != -1)
 			m_pDirView->UpdateDiffItemStatus(nIdx);
 	}
+	// Merge20 (B6): a fresh classification queues the file's
+	// impact aggregation. The Rescan path and the bulk drain both
+	// land here, so both classification timings feed the same
+	// run. The view starts a run when none is active and appends
+	// to the running one otherwise; files with no symbols are
+	// skipped there.
+	if (m_pDirView != nullptr)
+		m_pDirView->Merge20QueueFolderImpactFile(pos->getItemRelativePath());
+}
+
+/**
+ * @brief Merge20 (B6): mark one file's impact search as running.
+ * @param [in] relPath Relative path (DIFFITEM::getItemRelativePath()).
+ * Stores the computing mark in the sidecar map and repaints the
+ * folder row, so the Impact column shows the ellipsis without a
+ * rescan (the row-only repaint, like SetMerge20Classification:
+ * the folder status-bar count does not depend on the impact).
+ */
+void CDirDoc::SetMerge20FolderImpactStarted(const String& relPath)
+{
+	if (m_pCtxt == nullptr)
+		return;
+	m_pCtxt->SetMerge20FolderImpactStarted(relPath);
+	if (m_pDirView != nullptr)
+	{
+		if (const DIFFITEM* pItem = Merge20FindItemByRelPath(relPath))
+		{
+			const int nIdx = m_pDirView->GetItemIndex(const_cast<DIFFITEM*>(pItem));
+			if (nIdx != -1)
+				m_pDirView->UpdateDiffItemStatus(nIdx);
+		}
+	}
+}
+
+/**
+ * @brief Merge20 (B6): store one file's finished impact aggregation.
+ * @param [in] relPath Relative path (DIFFITEM::getItemRelativePath()).
+ * @param [in] hitCount Uses found in other files (0 when the search ran and found nothing).
+ * @param [in] filesAffected Distinct other files with at least one use.
+ * @param [in] limitReached True when the 80-hit cutoff stopped the scan.
+ * Stores the roll-up in the sidecar map and repaints the folder
+ * row, so the Impact column shows the count without a rescan.
+ */
+void CDirDoc::SetMerge20FolderImpactResult(const String& relPath, int hitCount, int filesAffected, bool limitReached)
+{
+	if (m_pCtxt == nullptr)
+		return;
+	m_pCtxt->SetMerge20FolderImpactResult(relPath, hitCount, filesAffected, limitReached);
+	if (m_pDirView != nullptr)
+	{
+		if (const DIFFITEM* pItem = Merge20FindItemByRelPath(relPath))
+		{
+			const int nIdx = m_pDirView->GetItemIndex(const_cast<DIFFITEM*>(pItem));
+			if (nIdx != -1)
+				m_pDirView->UpdateDiffItemStatus(nIdx);
+		}
+	}
 }
 
 void CDirDoc::InitStatusStrings()
