@@ -62,6 +62,14 @@ public:
 	// key every tick.
 	static bool HasOpenDedicatedModeFrame();
 	void FlashDedBar();
+	/** @brief Refresh the file-list panel and re-select the file this
+	 * frame shows (Merge20 Panel P3, P-R7). The relative path is
+	 * resolved fresh from the merge doc's file paths on every call,
+	 * so a file switched in place (ChangeFile) is followed too.
+	 * Public (P5b): GetMergeDocForDiff (MainFrm.cpp) calls it right
+	 * after SetDirDoc, so the panel attaches without waiting for
+	 * the first MDI activation. */
+	void RefreshFileListPanel();
 
 // Attributes
 protected:
@@ -115,11 +123,6 @@ private:
 	void ExitDedicatedMode();
 	void UpdateDedBar();
 	void SaveActivePane();
-	/** @brief Refresh the file-list panel and re-select the file this
-	 * frame shows (Merge20 Panel P3, P-R7). The relative path is
-	 * resolved fresh from the merge doc's file paths on every call,
-	 * so a file switched in place (ChangeFile) is followed too. */
-	void RefreshFileListPanel();
 	virtual ~CMergeEditFrame();
 	CSplitterWndEx& GetMergeEditSplitterWnd(int iRow)
 	{ return static_cast<CMergeEditSplitterView *>(m_wndSplitter.GetPane(iRow, 0))->m_wndSplitter; }
