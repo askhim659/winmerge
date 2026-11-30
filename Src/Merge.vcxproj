@@ -1056,6 +1056,7 @@
     <ClInclude Include="Merge20\Merge20CsvExportDlg.h" />
     <ClInclude Include="Merge20\Merge20DedBar.h" />
     <ClInclude Include="Merge20\Merge20FileListBar.h" />
+    <ClInclude Include="Merge20\Merge20FileListCounts.h" />
     <ClInclude Include="Merge20\Merge20FileListCtrl.h" />
     <ClInclude Include="Merge20\Merge20FileListFilter.h" />
     <ClInclude Include="Merge20\Merge20FileListHierarchy.h" />
@@ -1427,6 +1428,11 @@
     <ClCompile Include="Merge20\Merge20CsvExportDlg.cpp" />
     <ClCompile Include="Merge20\Merge20DedBar.cpp" />
     <ClCompile Include="Merge20\Merge20FileListBar.cpp" />
+    <ClCompile Include="Merge20\Merge20FileListCounts.cpp">
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(TargetName)2.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
     <ClCompile Include="Merge20\Merge20FileListCtrl.cpp" />
     <ClCompile Include="Merge20\Merge20FileListFilter.cpp">
       <PrecompiledHeader>Use</PrecompiledHeader>

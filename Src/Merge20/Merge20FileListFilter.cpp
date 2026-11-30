@@ -11,9 +11,15 @@
  *   directory ancestors on a stack (a row belongs to the
  *   directories on the stack) and the depth below which a
  *   collapsed directory hides its descendants. A visible file
- *   marks every ancestor directory as "has a visible file".
+ *   marks every ancestor directory as "has a visible file"; a
+ *   file that matches the filters (ignoring collapse) marks
+ *   them as "has a matching file" too.
  * - A directory row is then visible when it matched the search
- *   itself, or when it has a visible file descendant. The stack
+ *   itself, or when it has a visible file descendant. Without a
+ *   search string only the matching-file test applies, so a
+ *   folder whose files are all filtered out by the tabs hides
+ *   (P5e, D-1); the match ignores collapse, so a folded folder
+ *   stays as the container of its matching files. The stack
  *   marks ancestors transitively, so a folder whose only visible
  *   file sits two levels down stays visible too.
  *
@@ -37,6 +43,12 @@ std::vector<bool> Merge20ComputeFileListVisibility(
 	std::vector<bool> visible(n, false);
 	std::vector<bool> hiddenByCollapse(n, false);
 	std::vector<bool> dirHasVisibleFile(n, false);
+	// A descendant file that matches the search / tab / risk
+	// filters, ignoring collapse (P5e, D-1): a folded folder
+	// stays visible as the container of the matching files
+	// inside it, and so do its ancestors, even though the files
+	// themselves are hidden by the fold.
+	std::vector<bool> dirHasMatchingFile(n, false);
 	// Indices of the ancestor directory rows of the row being
 	// visited (depth-first order, so ancestors are exactly the
 	// directories still on the stack).
@@ -80,8 +92,17 @@ std::vector<bool> Merge20ComputeFileListVisibility(
 				(row.classified && static_cast<int>(row.action) == actionFilter);
 			const bool riskMatch = (riskFilter < 0) ||
 				(row.classified && static_cast<int>(row.risk) == riskFilter);
-			const bool show = searchMatch && actionMatch && riskMatch && !hidden;
+			// match ignores collapse: the folder-visibility
+			// decision below needs it even for files a folded
+			// ancestor hides.
+			const bool match = searchMatch && actionMatch && riskMatch;
+			const bool show = match && !hidden;
 			visible[i] = show;
+			if (match)
+			{
+				for (size_t d : dirStack)
+					dirHasMatchingFile[d] = true;
+			}
 			if (show)
 			{
 				for (size_t d : dirStack)
@@ -89,15 +110,27 @@ std::vector<bool> Merge20ComputeFileListVisibility(
 			}
 		}
 	}
-	// Directory rows stay when they match the search themselves,
-	// or when they have a visible file descendant. A row hidden
-	// by a collapsed ancestor never gains visibility here: no
-	// visible file can sit below it (those rows are hidden too),
-	// so dirHasVisibleFile stays false for it.
+	// Directory rows (P5e, D-1): a folder never matches a tab
+	// by itself (it has no category or risk), so without a
+	// search string it stays only as the container of files the
+	// current filters would show. The match ignores collapse,
+	// so a folded folder stays -- and so do its ancestors, which
+	// are the path to it -- even though its files are hidden by
+	// the fold; a folder whose files are all filtered out by the
+	// tabs, and a folder with no files at all, hides. While
+	// searching, a folder that matches the search text itself
+	// stays as well (it is a search hit, not a tab match). A row
+	// hidden by a collapsed ancestor never gains visibility
+	// here: no matching file can sit below it (those rows are
+	// hidden too).
 	for (size_t i = 0; i < n; ++i)
 	{
-		if (rows[i].isDirectory && !hiddenByCollapse[i])
+		if (!rows[i].isDirectory || hiddenByCollapse[i])
+			continue;
+		if (searching)
 			visible[i] = visible[i] || dirHasVisibleFile[i];
+		else
+			visible[i] = dirHasMatchingFile[i];
 	}
 	return visible;
 }

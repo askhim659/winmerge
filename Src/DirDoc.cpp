@@ -1557,11 +1557,14 @@ void CDirDoc::UpdateHeaderPath(int nIndex)
  * recorded B1 diff conclusions (see Merge20CloseWarn.h for the
  * counting rules). Still-open merge docs are refreshed into the
  * sidecar first, exactly as SaveModified did, so a judgment made
- * in the open compare counts at once. The refresh writes only
- * the sidecar's judgment fields (SetMerge20DiffJudgments /
- * SetMerge20SplitGroups post no file-list notification), so
- * calling this from a panel refresh cannot re-trigger a refresh.
- * All-zero counts when there is no folder context.
+ * in the open compare counts at once. The refresh writes the
+ * sidecar's judgment fields; SetMerge20DiffJudgments notifies
+ * the file-list panel only when the stored judgments actually
+ * changed (P5e, D-5), so a panel refresh that stashes identical
+ * judgments cannot re-trigger a refresh, while a changed stash
+ * (a new B1 conclusion) refreshes the panel once more with the
+ * fresh counts. SetMerge20SplitGroups still posts no
+ * notification. All-zero counts when there is no folder context.
  */
 Merge20CloseWarnCounts CDirDoc::GetMerge20CloseWarnCounts()
 {

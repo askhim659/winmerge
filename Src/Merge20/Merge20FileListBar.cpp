@@ -143,12 +143,16 @@ namespace
 		}
 	}
 
-	/** @brief B4 remainder text for N undecided high-risk items.
-	 * Literal _() call (see CMerge20FileListCtrl::SetupColumns):
-	 * the .pot generator only scans literal arguments. */
+	/** @brief B4 remainder text for N undecided high-risk items
+	 * in the whole compare (P5e, D-2): the count comes from the
+	 * B2 whole-compare counts, so the wording says so ("whole
+	 * compare"), unlike the count line above it, which counts
+	 * displayed files. Literal _() call (see
+	 * CMerge20FileListCtrl::SetupColumns): the .pot generator
+	 * only scans literal arguments. */
 	String Merge20FileListHighRiskText(int highRisk)
 	{
-		return strutils::format_string1(_("Undecided high risk: %1"), strutils::to_str(highRisk));
+		return strutils::format_string1(_("Undecided high risk (whole compare): %1"), strutils::to_str(highRisk));
 	}
 } // namespace
 

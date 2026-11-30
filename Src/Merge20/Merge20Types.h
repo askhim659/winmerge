@@ -68,6 +68,28 @@ struct Merge20DiffJudgment
 };
 
 /**
+ * @brief Whether two per-diff judgments hold the same snapshot
+ * (P5e, D-5): the stash (CDiffContext::SetMerge20DiffJudgments)
+ * notifies the file-list panel only when the stored judgments
+ * actually changed, so a steady-state stash during a panel
+ * refresh cannot re-trigger a refresh. Field-by-field: the
+ * begin / end arrays compare element-wise, srcPanes by vector
+ * equality.
+ */
+inline bool Merge20DiffJudgmentEquals(const Merge20DiffJudgment& a, const Merge20DiffJudgment& b)
+{
+	if (a.diffIdx != b.diffIdx || a.op != b.op || a.state != b.state ||
+		a.conclusion != b.conclusion || a.srcPanes != b.srcPanes)
+		return false;
+	for (int i = 0; i < 3; ++i)
+	{
+		if (a.begin[i] != b.begin[i] || a.end[i] != b.end[i])
+			return false;
+	}
+	return true;
+}
+
+/**
  * @brief One split diff group (D5, design sections 3.8 and 4.2 layer 3).
  *
  * The original diff range a split replaced, plus the number of

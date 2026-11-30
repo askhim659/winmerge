@@ -311,6 +311,123 @@ TEST(Merge20FileListFilter, RiskFilterCombinesWithSearchAndActionTab)
 	EXPECT_FALSE(allThree[3]);
 }
 
+TEST(Merge20FileListFilter, TabFilterHidesFolderWithNoMatchingFile)
+{
+	// P5e, D-1: a folder whose files are all filtered out by
+	// the action tab hides; a folder with a matching file stays.
+	const std::vector<Merge20FileListFilterRow> rows =
+	{
+		DirRow(L"old", 0),
+		FileRow(L"old\a.txt", 1, true, ActionCategory::REVIEW_MOD_ONLY),
+		DirRow(L"mixed", 0),
+		FileRow(L"mixed\b.txt", 1, true, ActionCategory::REVIEW_MOD_ONLY),
+		FileRow(L"mixed\c.txt", 1, true, ActionCategory::MERGE_CLEAN_OLD),
+	};
+	const std::vector<bool> visible = Visible(rows, L"",
+		static_cast<int>(ActionCategory::MERGE_CLEAN_OLD));
+	EXPECT_FALSE(visible[0]); // old: its only file is filtered out
+	EXPECT_FALSE(visible[1]);
+	EXPECT_TRUE(visible[2]); // mixed: c.txt remains below it
+	EXPECT_FALSE(visible[3]);
+	EXPECT_TRUE(visible[4]);
+}
+
+TEST(Merge20FileListFilter, RiskFilterHidesFolderWithNoMatchingFile)
+{
+	// P5e, D-1: the same rule for the risk filter: a folder with
+	// no High file hides under "High only".
+	const std::vector<Merge20FileListFilterRow> rows =
+	{
+		DirRow(L"low", 0),
+		FileRow(L"low\a.txt", 1, true, ActionCategory::REVIEW_MIXED, RiskLevel::MEDIUM),
+		DirRow(L"high", 0),
+		FileRow(L"high\b.txt", 1, true, ActionCategory::REVIEW_MIXED, RiskLevel::HIGH),
+	};
+	const std::vector<bool> visible = Visible(rows, L"", -1,
+		static_cast<int>(RiskLevel::HIGH));
+	EXPECT_FALSE(visible[0]); // low: its only file is filtered out
+	EXPECT_FALSE(visible[1]);
+	EXPECT_TRUE(visible[2]); // high: b.txt remains below it
+	EXPECT_TRUE(visible[3]);
+}
+
+TEST(Merge20FileListFilter, CollapsedFolderStaysWhenItsFilesMatch)
+{
+	// P5e, D-1: the match ignores collapse, so a folded folder
+	// stays as the container of its matching files; a folded
+	// folder whose files are all filtered out hides instead.
+	const std::vector<Merge20FileListFilterRow> rows =
+	{
+		DirRow(L"kept", 0, true),
+		FileRow(L"kept\a.txt", 1, true, ActionCategory::MERGE_CLEAN_OLD),
+		DirRow(L"gone", 0, true),
+		FileRow(L"gone\b.txt", 1, true, ActionCategory::REVIEW_MOD_ONLY),
+		FileRow(L"c.txt", 0, true, ActionCategory::MERGE_CLEAN_OLD),
+	};
+	const std::vector<bool> visible = Visible(rows, L"",
+		static_cast<int>(ActionCategory::MERGE_CLEAN_OLD));
+	EXPECT_TRUE(visible[0]); // kept: folded, but a.txt matches
+	EXPECT_FALSE(visible[1]); // hidden by the fold
+	EXPECT_FALSE(visible[2]); // gone: folded, and b.txt is filtered out
+	EXPECT_FALSE(visible[3]);
+	EXPECT_TRUE(visible[4]);
+}
+
+TEST(Merge20FileListFilter, FolderWithNoFilesHides)
+{
+	// P5e, D-1: a folder with no file descendants at all hides
+	// even with no filter (it is the container of nothing).
+	const std::vector<Merge20FileListFilterRow> rows =
+	{
+		DirRow(L"empty", 0),
+		DirRow(L"src", 0),
+		FileRow(L"src\a.txt", 1),
+	};
+	const std::vector<bool> visible = Visible(rows);
+	EXPECT_FALSE(visible[0]);
+	EXPECT_TRUE(visible[1]);
+	EXPECT_TRUE(visible[2]);
+}
+
+TEST(Merge20FileListFilter, SearchMatchingFolderStaysWhenItsFilesAreFilteredOut)
+{
+	// P5e, D-1: while searching, a folder that matches the search
+	// text itself stays even when the tab hides all of its files
+	// (the search text is a hit on the folder name; a tab never
+	// matches a folder by itself).
+	const std::vector<Merge20FileListFilterRow> rows =
+	{
+		DirRow(L"tax", 0),
+		FileRow(L"tax\a.txt", 1, true, ActionCategory::REVIEW_MOD_ONLY),
+		FileRow(L"tax\b.txt", 1, true, ActionCategory::REVIEW_MOD_ONLY),
+	};
+	const std::vector<bool> visible = Visible(rows, L"tax",
+		static_cast<int>(ActionCategory::MERGE_CLEAN_OLD));
+	EXPECT_TRUE(visible[0]); // tax: matches the search itself
+	EXPECT_FALSE(visible[1]);
+	EXPECT_FALSE(visible[2]);
+}
+
+TEST(Merge20FileListFilter, AncestorOfCollapsedFolderStays)
+{
+	// P5e, D-1: an unfolded folder stays as the path to a folded
+	// folder below it that holds a matching file (the match
+	// ignores collapse, so both folders stay).
+	const std::vector<Merge20FileListFilterRow> rows =
+	{
+		DirRow(L"outer", 0),
+		DirRow(L"outer\inner", 1, true),
+		FileRow(L"outer\inner\a.txt", 2, true, ActionCategory::MERGE_CLEAN_OLD),
+		FileRow(L"outer\inner\b.txt", 2, true, ActionCategory::REVIEW_MOD_ONLY),
+	};
+	const std::vector<bool> visible = Visible(rows, L"",
+		static_cast<int>(ActionCategory::MERGE_CLEAN_OLD));
+	EXPECT_TRUE(visible[0]); // outer: path to inner
+	EXPECT_TRUE(visible[1]); // inner: folded, but a.txt matches
+	EXPECT_FALSE(visible[2]); // hidden by the fold
+	EXPECT_FALSE(visible[3]);
+}
+
 TEST(Merge20FileListFilter, CollapsedJoinEmptyIsEmpty)
 {
 	// Nothing folded: the stored option value is the empty string

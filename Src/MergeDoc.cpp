@@ -2390,6 +2390,17 @@ void CMergeDoc::DirDocClosing(IDirDoc * pDirDoc)
 {
 	ASSERT(m_pDirDoc == pDirDoc);
 	m_pDirDoc = nullptr;
+	// Merge20 (Panel P5e, D-3): the file-list panel in this
+	// frame holds its own CDirDoc* (attached by
+	// CMergeEditFrame::RefreshFileListPanel), and it was only
+	// cleared on the next panel refresh -- until then the bar
+	// could use the closing document. Clear it at once through
+	// the frame: RefreshFileListPanel takes the detach branch
+	// now that GetDirDoc() is null (drops the bar's reference
+	// and refreshes to the empty state). The frame may be gone
+	// when there is no view yet, so the null check stays.
+	if (CMergeEditFrame* pFrame = GetParentFrame())
+		pFrame->RefreshFileListPanel();
 	// TODO (Perry 2003-03-30): perhaps merge doc should close now ?
 }
 
