@@ -6938,3 +6938,64 @@ D10（PR #32、§36）の実装を master から読んで照合した結果。D1
 - B6 は B5 の検索基盤（`Merge20ImpactSearch`＋コレクター＋検索起動経路）をそのまま流用できる。集計は S4 分類タイミングでのバックグラウンド計算とすること。
 - `Merge20ClassifyOneDiffResult` は 2-way 専用（3-way では空の結果を返す）。B6 で 3-way を扱う場合は別途検討が必要。
 - ドックの `LayoutViews` で一覧に最大 120px（残りの 1/3 まで）を割っている。B6 で集計表示を追加する場合は高さ配分の見直しが必要。
+
+## 81. パネル不具合 Wave 1（P5a〜P5d）— マージ・CI 検証済み（2026-11-30）
+
+### 81.1 報告と調査概要
+- **実機報告（2026-11-30 09:40 JST、B5 ビルドの週末試用）**：(1) ファイル一覧パネルのウィンドウを現在のサイズより大きくできない、(2) 一覧から差分を開いた直後、リストの上に何も表示されていない、(3) フォルダ階層が不明、の 3 件。あわせて「細かなバグが多い」との全体感。`~/workspace/goals/winmerge-fork-with-20-features/hidden_files/panel-bugs-2026-11-30.md` に記録。
+- **調査結果（コーディネーター確認済み）**：
+  - 不具合 1＝600px 最大幅クランプ（`Merge20FileListMaxWidth = 600`）。8 列に約 735px 必要なのに 600px で止まるため横スクロールが残る。
+  - 不具合 2＝2 系統。(b) 新規フレームの attach が初回 MDI アクティベーション依存の単一経路（`RefreshFileListPanel()` は DirDoc 非 null 後にしか attach しない）。(a) 開く前に閉じる＋フィルタで隠れたファイルを開けないと何も開かない。
+  - 不具合 3＝表示は「ディレクトリ行あり・ファイル名のみ・インデントなし・パス列なし」（`row.depth` は取得されるが表示に未使用）。
+- **パネル全体監査 D-1〜D-13**（`~/workspace/.coord/panel-bugs-2026-11-30/investigation-audit.md`、子 4/4 完了 2026-11-30 09:51 JST）：
+  - D-1【中〜高】区分／リスクタブで、該当ファイルが 1 件もないフォルダ行が全部残る。
+  - D-2【中〜高】件数行と B4 残量行の母数が違う（表示行 vs 全 DIFFITEM）。
+  - D-3【中】フォルダ比較を閉じた後、残っているファイル比較のパネルがダングリング CDirDoc* を触りうる。
+  - D-4【中】検索のキー入力ごとに B4 の全走査が走る。
+  - D-5【中〜高】B1 の差分結論の確定時にパネル通知がなく、B4 行が古いままになる。
+  - D-6【中】確認内容列のシングルクリック巡回が B14 の確認ダイアログを迂回する。
+  - D-7【中】Refresh() のたびに EnsureVisible でスクロールが現在ファイルへ引き戻される。
+  - D-8【中】狭幅時にボタン行がクリップされ操作不能になる（ボタン固定幅合計 412px）。
+  - D-9【低〜中】スリム表示中に検索／タブのフィルタが不可視のまま有効。
+  - D-10【低】列幅の永続化がない。
+  - D-11【低】フィルタタブ 8 個が既定幅 480px に収まらない可能性。
+  - D-12【低】ApplyMerge20ReviewState が 1 操作で 2 回通知する。
+  - D-13【低】バッチチェック「全解除」だけ比較全体が対象（ダイアログ件数は表示分のみ）。
+  - D-1〜D-13 は Wave 1（P5a〜P5d）の対象外。Wave 2（P5e 監査の正確性修正、P5f 監査の UX／性能修正）で対応する。
+
+### 81.2 P5a — 不具合 1・サイズ変更（PR #77）
+- PR #77 https://github.com/askhim659/winmerge/pull/77（`merge20/panel-p5a-sizing`、head `4fcdf1b0`、マージコミット `5ac56529`）
+- 最大幅 600→800、クランプ値の書き戻し、`SCBS_SHOWEDGES` でグリップ可視化。
+- CI：ブランチ CI 実行 46331579265 success（GoogleTest 1048 件パス、0 Error）、マージ後 CI 実行 46332684733 success（GoogleTest 1048 件パス）。
+
+### 81.3 P5b — 不具合 2・B-1/B-3 attach 根幹（PR #78）
+- PR #78 https://github.com/askhim659/winmerge/pull/78（`merge20/panel-p5b-attach`、head `f9e64c4b`、マージコミット `b88cb54a`）
+- `GetMergeDocForDiff` で `SetDirDoc` 直後に `AttachFileListPanel()` を呼ぶ。`Refresh()` の可視性ガード分離（データ再構築は非表示でも行い、レイアウトだけ可視時に行う）。新規単体テスト 2 件。
+- CI：ブランチ CI 実行 46333330122 success（GoogleTest 1050 件パス、0 Error。1 回目は `RefreshFileListPanel` が private のコンパイルエラーで failure、宣言を public 節へ移動して対応）、マージ後 CI 実行 46334818309 success（GoogleTest 1057 件パス）。
+
+### 81.4 P5c — 不具合 2・A-1 開く失敗時の安全化（PR #80）
+- PR #80 https://github.com/askhim659/winmerge/pull/80（`merge20/panel-p5c-openfail`、head `3a3238f5`、マージコミット `e50736ff`）
+- 開いてから閉じる順序に変更（開く→一致する開かれたドキュメントの存在確認→旧比較を `CloseNow()`）。新規純粋モジュール `Merge20OpenCheck.{h,cpp}`＋単体テスト 7 件。
+- CI：ブランチ CI 実行 46332294169 success（GoogleTest 1055 件パス）、マージ後 CI 実行 46333562353 success（GoogleTest 1055 件パス）。
+
+### 81.5 P5d — 不具合 3・階層表示（PR #79）
+- PR #79 https://github.com/askhim659/winmerge/pull/79（`merge20/panel-p5d-hierarchy`、リベース後 head `f2fdebb2`、マージコミット `69da44b9`）
+- 旧 head `65cb7aa2` は旧 base `b7ec2ed8` に対して mergeable False・dirty だったためリベース。親は現 master `b88cb54a`、コミット 1 件に集約。
+- 深さインデント（新規 `Merge20FileListHierarchy.{h,cpp}`）、「フォルダ」列追加（msgid `Folder`、日本語訳「【Wiz】フォルダ」、全 9 列合計 794px）、▾／▸ シングルクリック開閉（コントロール側 `OnClick()` でヒット判定）、子なしディレクトリ行に末尾 `/`。新規単体テスト 10 件。
+- CI：ブランチ CI 実行 46335314607 success（GoogleTest 1067 件パス、0 Error）、マージ後 CI 実行 46336893063 success（GoogleTest 1067 件パス）。
+
+### 81.6 最終ビルド（head `69da44b9`、実行 46336893063、success）
+- `WinMerge-x64.zip` 26,808,701 バイト、SHA256 `b14e78ce936b87928ba8fe9197a149504d76369e50b6763e5b74f4f218ef32c8`（内側 `wizmerge-2.16.60-69da44b-x64-exe.zip` 27,256,606 バイト、SHA256 `000774bab9bfbeba5c7abcce3bd9671f0f65f1c74f7d36d8719feea42188a521`、トップフォルダ `WizMerge/`）
+- `WinMerge-x64-Setup-x64.exe` 40,243,687 バイト、SHA256 `f6bf7cb8d387c91010bf1e2888bca83059dd3fd2bdd63e7684846ca2e483de0b`、有効期限 2027-02-28。
+- GoogleTest 1067 件パス、Build 0 Error、`.po` 番兵あり。`Japanese.po` の msgid 計 2,412 件、`Folder` → `【Wiz】フォルダ` を実物で確認。
+
+### 81.7 訂正 — F5〜F7 は既にマージ済み
+- F5（構造化差分テーブル＋影響分析、PR #65）、F6（名称マスター管理、PR #67）、F7（CSV 出力＋受け入れテスト、PR #70）は既にマージ済みである（§69・§72・§74 参照）。
+- 2026-11-30 09:37 JST の「F5〜F7 は未実装」という親の回答は誤りだった。
+
+### 81.8 実機未検証の明記
+- P5a〜P5d はすべて CI・成果物レベルで検証済みだが、実機での動作は未検証であり、「直った」「完了」とは言えない。
+- 実機チェックリスト（パネルを 800px まで広げられること、一覧から開いた直後にリストが出ること、別ウィンドウ往復・表示メニュー OFF→ON が不要なこと、階層インデント・フォルダ列・▾／▸ シングルクリック・子なしフォルダの `/`、横スクロール）は各 PR 本文に記載済み。
+
+### 81.9 次へ
+- Wave 2（P5e 監査の正確性修正、P5f 監査の UX／性能修正）ののち B6（§80.7 の引き継ぎどおり）。
