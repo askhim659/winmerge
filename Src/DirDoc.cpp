@@ -43,6 +43,7 @@
 #include "Merge20/Merge20CloseWarn.h"
 #include "Merge20/Merge20CloseWarnDlg.h"
 #include "Merge20/Merge20Measure.h"
+#include "Merge20/Merge20OpenCheck.h"
 #include "Merge20/Merge20SessionDoc.h"
 #include "MessageBoxDialog.h"
 #include "DirCmpReport.h"
@@ -956,19 +957,17 @@ DIFFITEM* FindMerge20ItemFromPaths(const CDiffContext& ctxt, const PathContext& 
  */
 bool Merge20DocMatchesItem(IMergeDoc* pDoc, const PathContext& cmpPaths)
 {
-	if (pDoc == nullptr || pDoc->GetFileCount() != cmpPaths.GetSize())
+	if (pDoc == nullptr)
 		return false;
-	for (int i = 0; i < cmpPaths.GetSize(); ++i)
-	{
-		const String docPath = pDoc->GetPath(i);
-		const String cmpPath = cmpPaths[i];
-		if (docPath == cmpPath)
-			continue;
-		if (cmpPath == paths::NATIVE_NULL_DEVICE_NAME && docPath.empty())
-			continue;
-		return false;
-	}
-	return true;
+	// (P5c) The pane-wise rule lives in the pure Merge20OpenCheck
+	// module (unit-tested); this wrapper only reads the doc's paths
+	// into a PathContext. The paths are stored as-is (no
+	// normalisation): GetPath already returns normalised paths.
+	PathContext docPaths;
+	docPaths.SetSize(pDoc->GetFileCount());
+	for (int i = 0; i < pDoc->GetFileCount(); ++i)
+		docPaths.SetPath(i, pDoc->GetPath(i), false);
+	return Merge20OpenCheck::DocPathsMatchItem(docPaths, cmpPaths);
 }
 } // namespace
 
@@ -1048,12 +1047,20 @@ bool CDirDoc::GetMerge20FilePosition(const PathContext& paths, int& nPos, int& n
  * current merge doc's file, nothing happens (the panel already
  * selects it); when it is open in another merge doc of this folder
  * compare, that frame is activated instead of opening a duplicate;
- * otherwise the current merge doc is closed first (like
- * MoveToNextFile: the panel replaces the compare in place, the HTML
- * selFile behaviour) and the file is opened through the folder view,
- * so the folder selection and the open logic stay in one place.
- * A cancelled close (the user keeps unsaved changes) leaves the
- * current file open and opens nothing. The caller (the file compare
+ * otherwise the file is opened through the folder view first, and
+ * only then is the current merge doc closed (like MoveToNextFile:
+ * the panel replaces the compare in place, the HTML selFile
+ * behaviour), so the folder selection and the open logic stay in
+ * one place. Opening first (P5c, panel bug 2 A-1) matters because
+ * the open can fail: an item hidden by the folder filter is
+ * refused by the folder view, and a failed file load destroys the
+ * new frame again. Either failure used to leave no compare window
+ * at all, because the old one was already closed; now the current
+ * compare stays open in both cases. The open is only proven by a
+ * matching open doc (Merge20OpenCheck), since the folder view
+ * reports the selection step, not the load. A cancelled close
+ * (the user keeps unsaved changes) leaves both compares open: the
+ * replacement is already showing. The caller (the file compare
  * frame) must not touch the frame after this call when it closed
  * its own doc: CloseNow destroys the frame synchronously.
  * @param [in] pMergeDoc Current merge doc (nullptr when called
@@ -1092,12 +1099,37 @@ void CDirDoc::Merge20MoveToFile(IMergeDoc* pMergeDoc, const DIFFITEM& di)
 			}
 		}
 	}
-	// Otherwise close the current file compare first (like
-	// MoveToNextFile). A cancelled close opens nothing.
+	// Otherwise open the target first (P5c): closing the current
+	// file compare before the open used to leave no compare window
+	// at all when the open failed (hidden by the folder filter, or
+	// a failed file load destroying the new frame again).
+	// Merge20OpenFile reports a hidden item and returns false;
+	// the current compare is untouched then.
+	if (m_pDirView == nullptr || !m_pDirView->Merge20OpenFile(di))
+		return;
+	// Only close the current compare once the open is proven: a
+	// matching open doc (other than the current one) shows the
+	// target. A failed file load destroys the new frame again, so
+	// no doc matches and the current compare stays open; the load
+	// error itself is already shown by the loader.
+	bool bOpened = false;
+	for (auto pOpenDoc : m_MergeDocs)
+	{
+		if (pOpenDoc == nullptr || pOpenDoc == pMergeDoc)
+			continue;
+		if (Merge20DocMatchesItem(pOpenDoc, cmpPaths))
+		{
+			bOpened = true;
+			break;
+		}
+	}
+	if (!bOpened)
+		return;
+	// Close the current file compare now that its replacement is
+	// open (like MoveToNextFile). A cancelled close leaves both
+	// compares open: the replacement is already showing.
 	if (pMergeDoc != nullptr && !pMergeDoc->CloseNow())
 		return;
-	if (m_pDirView != nullptr)
-		m_pDirView->Merge20OpenFile(di);
 }
 
 /**
