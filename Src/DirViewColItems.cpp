@@ -14,6 +14,7 @@
 #include "DiffItem.h"
 #include "DiffContext.h"
 #include "Merge20/Merge20Types.h"
+#include "Merge20/Merge20FolderImpact.h"
 #include "locality.h"
 #include "paths.h"
 #include "I18n.h"
@@ -75,6 +76,7 @@ const char *COLHDR_OUTPUT       = N_("Include in Output");
 const char *COLHDR_ACTION       = N_("Action Category");
 const char *COLHDR_RISK         = N_("Risk");
 const char *COLHDR_SUMMARY      = N_("Summary");
+const char *COLHDR_IMPACT       = N_("Impact");
 const char *COLHDR_MEMO         = N_("Memo");
 const char *COLHDR_MISSING      = N_("Missing lines");
 const char *COLHDR_MODIFIED     = N_("Changed lines");
@@ -139,6 +141,7 @@ const char *COLDESC_OUTPUT      = N_("Whether the file is included in the output
 const char *COLDESC_ACTION      = N_("Action category of the file, derived from the existence category and the diff breakdown (missing / changed / added lines). Shown only after the file has been opened; unopened files show Not calculated.");
 const char *COLDESC_RISK        = N_("Risk level of the file: None, Medium, or High. One attention point (missing lines, changed lines, or an important keyword in the diff) means Medium; several overlapping points mean High.");
 const char *COLDESC_SUMMARY     = N_("Rule-based summary of the file: missing / changed / added line counts, detected changes (rounding, SQL, deleted if guard, condition/boundary, constants) and the affected functions. This is a deterministic pattern match, not generated AI: the same input always returns the same summary.");
+const char *COLDESC_IMPACT      = N_("Number of places in other files where symbols changed by this file may be used. A text-search estimate, not a precise reference analysis: it can over- or under-count. 0 means the search ran and found nothing; empty means no search ran (unclassified file, no symbol found, or 3-way compare).");
 const char *COLDESC_MEMO        = N_("Audit memo for the file (free text for the reviewer's notes). The memo is included in the diff-list CSV and saved in the session file; edit it from the folder list context menu.");
 const char *COLDESC_MISSING     = N_("Number of lines missing in the new file (deleted lines). Shown only after the file has been opened; unopened files show Not calculated.");
 const char *COLDESC_MODIFIED    = N_("Number of changed lines in the file. Shown only after the file has been opened; unopened files show Not calculated.");
@@ -917,6 +920,58 @@ static int ColSummarySort(const CDiffContext *pCtxt, const void *p, const void *
 }
 
 /**
+ * @brief Format Impact column data.
+ * @param [in] pCtxt Pointer to compare context (holds the Merge20 sidecar map).
+ * @param [in] p Pointer to DIFFITEM.
+ * @return Display string for the folder-level impact aggregation:
+ * the locale-formatted number of places in other files where
+ * the symbols this file changed may be used (0 included: an
+ * explicit "searched, nothing found"). Directory rows show
+ * nothing; files that have never been opened show "Not
+ * calculated", like the other S4 columns; a running search shows
+ * an ellipsis; a classified file with no searchable symbol (or a
+ * 3-way file) shows nothing, because no search ever ran for it.
+ * The number is a text-search estimate (see Merge20FolderImpact.h),
+ * not a precise reference analysis: the tooltip (DirView.cpp)
+ * and the column description say so next to the count.
+ *
+ * Merge20 (B6, best-workflow gap analysis section 4.2 B6).
+ */
+static String ColImpactGet(const CDiffContext *pCtxt, const void *p, int)
+{
+	const DIFFITEM &di = *static_cast<const DIFFITEM*>(p);
+	if (di.diffcode.isDirectory())
+		return String();
+	const Merge20FileState& st = pCtxt->GetMerge20FileStates().GetState(di.getItemRelativePath());
+	if (!st.classified)
+		return _("Not calculated");
+	if (st.impactComputing)
+		return String(_T("\x2026"));
+	if (st.impactHits == Merge20FolderImpactNotComputed)
+		return String();
+	return locality::NumToLocaleStr(st.impactHits);
+}
+
+/**
+ * @brief Compare Impact column values.
+ * @param [in] pCtxt Pointer to compare context (holds the Merge20 sidecar map).
+ * @param [in] p Pointer to first DIFFITEM.
+ * @param [in] q Pointer to second DIFFITEM.
+ * @return Ascending comparison from Merge20FolderImpactCompare:
+ * not-computed files sort before computed ones in ascending
+ * order, so the column's default (descending, most-impacted
+ * first) puts them last.
+ */
+static int ColImpactSort(const CDiffContext *pCtxt, const void *p, const void *q, int)
+{
+	const DIFFITEM &ldi = *static_cast<const DIFFITEM*>(p);
+	const DIFFITEM &rdi = *static_cast<const DIFFITEM*>(q);
+	const Merge20FileState& ls = pCtxt->GetMerge20FileStates().GetState(ldi.getItemRelativePath());
+	const Merge20FileState& rs = pCtxt->GetMerge20FileStates().GetState(rdi.getItemRelativePath());
+	return Merge20FolderImpactCompare(ls.impactHits, rs.impactHits);
+}
+
+/**
  * @brief Format Memo column data.
  * @param [in] pCtxt Pointer to compare context (holds the Merge20 sidecar map).
  * @param [in] p Pointer to DIFFITEM.
@@ -1134,6 +1189,17 @@ String Merge20CsvGetRiskText(const CDiffContext* pCtxt, const DIFFITEM& di)
 String Merge20CsvGetSummaryText(const CDiffContext* pCtxt, const DIFFITEM& di)
 {
 	return ColSummaryGet(pCtxt, &di, 0);
+}
+
+// Merge20 (B6, best-workflow gap analysis section 4.2 B6): the
+// folder-level impact count, for the file-list panel (which reads
+// the same values as the folder compare list). The panel has no
+// Impact column yet; this forward exists so the panel can reuse
+// the getter without duplicating the blank / ellipsis / number
+// rule when it gains one.
+String Merge20CsvGetImpactText(const CDiffContext* pCtxt, const DIFFITEM& di)
+{
+	return ColImpactGet(pCtxt, &di, 0);
 }
 
 // Merge20 (Panel P1, design section 12.3 P-R1): the output checkbox
@@ -2181,6 +2247,19 @@ static DirColInfo f_cols[] =
 	{ _T("Saction"), nullptr, COLHDR_ACTION, COLDESC_ACTION, &ColActionCategoryGet, &ColActionCategorySort, 0, 8, true, DirColInfo::ALIGN_LEFT },
 	{ _T("Srisk"), nullptr, COLHDR_RISK, COLDESC_RISK, &ColRiskGet, &ColRiskSort, 0, 9, true, DirColInfo::ALIGN_CENTER },
 	{ _T("Ssummary"), nullptr, COLHDR_SUMMARY, COLDESC_SUMMARY, &ColSummaryGet, &ColSummarySort, 0, 10, true, DirColInfo::ALIGN_LEFT },
+	// Merge20 (B6, best-workflow gap analysis section 4.2 B6):
+	// folder-level impact aggregation: how many places in other
+	// files may use the symbols this file changed. Same
+	// end-of-table note as the review column above (appended, so
+	// the hardcoded logical indices in DirDoc stay put). Shown by
+	// default (order 12, after the summary column) so the B6
+	// acceptance check can see it without opening the column
+	// dialog first; existing profiles gain it through
+	// MigrateMerge20Columns. Right-aligned, most-impacted first
+	// on the first click (defSortUp false, like the other count
+	// columns). 2-way only: the 3-way table has no such column,
+	// because the S4 classification it builds on is 2-way-only.
+	{ _T("Simpact"), nullptr, COLHDR_IMPACT, COLDESC_IMPACT, &ColImpactGet, &ColImpactSort, 0, 12, false, DirColInfo::ALIGN_RIGHT },
 	// Merge20 (S6, design sections 3.2 and 3.5, spec section 6.2):
 	// audit memo column, same end-of-table note as the review column
 	// above. Hidden by default (order -1): the memo has no editing UI
@@ -2629,6 +2708,18 @@ DirViewColItems::IsColExcluded(int col) const
 {
 	return IsColById(col, COLHDR_EXCLUDED);
 }
+
+/**
+ * @brief Is specified logical column the folder-impact column?
+ *
+ * Merge20 (B6): used by CDirView for the estimate-note tooltip
+ * of the impact cell.
+ */
+bool
+DirViewColItems::IsColImpact(int col) const
+{
+	return IsColById(col, COLHDR_IMPACT);
+}
 /**
  * @brief Return whether the column can be sorted while comparison results are being updated.
  * Such columns must not depend on values that are updated asynchronously.
@@ -3025,7 +3116,7 @@ bool DirViewColItems::MigrateMerge20Columns()
 	if (m_dispcols < 0 || m_dispcols >= m_numcols)
 		return false;
 	static const tchar_t * const merge20Cols[] = {
-		_T("Sreview"), _T("Soutput"), _T("Saction"), _T("Srisk"), _T("Ssummary"), _T("Sexcluded")
+		_T("Sreview"), _T("Soutput"), _T("Saction"), _T("Srisk"), _T("Ssummary"), _T("Simpact"), _T("Sexcluded")
 	};
 	std::vector<std::pair<int, int>> toAppend; // (default order, logical col)
 	for (const tchar_t *name : merge20Cols)
