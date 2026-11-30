@@ -25,6 +25,7 @@
 
 #include "StdAfx.h"
 #include "Merge20/Merge20FileListCtrl.h"
+#include "Merge20/Merge20FileListCounts.h"
 #include "Merge20/Merge20FileListFilter.h"
 #include "Merge20/Merge20FileListHierarchy.h"
 #include "DiffContext.h"
@@ -501,31 +502,46 @@ int CMerge20FileListCtrl::GetSelectedRow() const
 }
 
 /**
- * @brief Count line for the panel header, same definition as
- * CDirView::GetMerge20StatusCountText (S3, design section 12.3
- * P-R6): displayed files, checked files, unreviewed files.
- * Directory rows have no output flag and are not counted; the
- * denominator is the number of displayed file rows. The same
- * msgid is used, so the wording matches the folder compare
- * status bar exactly.
+ * @brief Count line for the panel header (P5e, D-2): displayed
+ * files against the whole compare, checked files, unreviewed
+ * files. The numbers come from the pure module
+ * (Merge20CountFileListRows): displayed / checked / unreviewed
+ * count over the displayed rows, total over all rows in the
+ * compare. Directory rows have no output flag and are not
+ * counted in either list. The wording carries both numbers
+ * ("N displayed (of M total)"), so the line can no longer be
+ * read as a whole-compare count: the B4 remainder line below
+ * it counts over the whole compare instead. Its own msgid is
+ * used (no longer the one shared with the folder compare
+ * status bar, CDirView::GetMerge20StatusCountText, which still
+ * shows its own displayed rows without a total).
  */
 String CMerge20FileListCtrl::GetCountText() const
 {
-	int displayed = 0;
-	int checked = 0;
-	int unreviewed = 0;
+	std::vector<Merge20FileListCountRow> displayedRows;
+	displayedRows.reserve(m_rows.size());
 	for (const Row& row : m_rows)
 	{
-		if (row.isDirectory)
-			continue;
-		++displayed;
-		if (row.includeInOutput)
-			++checked;
-		if (row.reviewState == ReviewState::TODO)
-			++unreviewed;
+		Merge20FileListCountRow countRow;
+		countRow.isDirectory = row.isDirectory;
+		countRow.includeInOutput = row.includeInOutput;
+		countRow.reviewState = row.reviewState;
+		displayedRows.push_back(countRow);
 	}
-	return strutils::format_string3(_("%1 displayed, %2 checked, %3 unreviewed"),
-		strutils::to_str(displayed), strutils::to_str(checked), strutils::to_str(unreviewed));
+	std::vector<Merge20FileListCountRow> allRows;
+	allRows.reserve(m_allRows.size());
+	for (const Row& row : m_allRows)
+	{
+		Merge20FileListCountRow countRow;
+		countRow.isDirectory = row.isDirectory;
+		countRow.includeInOutput = row.includeInOutput;
+		countRow.reviewState = row.reviewState;
+		allRows.push_back(countRow);
+	}
+	const Merge20FileListCounts counts = Merge20CountFileListRows(displayedRows, allRows);
+	return strutils::format_string4(_("%1 displayed (of %2 total), %3 checked, %4 unreviewed"),
+		strutils::to_str(counts.displayed), strutils::to_str(counts.total),
+		strutils::to_str(counts.checked), strutils::to_str(counts.unreviewed));
 }
 
 /**
