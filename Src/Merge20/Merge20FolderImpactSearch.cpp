@@ -101,7 +101,6 @@ void CMerge20FolderImpactSearch::Start(std::vector<Merge20GrepFile> files, std::
 	}
 	m_pWorker = std::make_shared<Merge20FolderImpactWorker>(this);
 	m_pPool = std::make_unique<Poco::ThreadPool>(1, 1);
-	m_bRunning = true;
 	m_pPool->start(*m_pWorker);
 }
 
