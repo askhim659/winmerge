@@ -59,13 +59,15 @@
  *
  * B4 (best-workflow, gap analysis sections 3.5 and 4.2 B4) adds
  * the undecided high-risk remainder line directly under the
- * count line: "Undecided high risk: N", from the same B2 counts
- * (CDirDoc::GetMerge20CloseWarnCounts). It shows only while N >
- * 0 and takes no vertical space at 0, so the count line (S3/D3)
- * and the list are untouched. The display lives here alone: no
- * status-bar duplicate. The pure trigger module
- * (Merge20HighRiskRemain) decides whether a Refresh needs to
- * touch the control at all.
+ * count line: "Undecided high risk (whole compare): N", from the
+ * same B2 counts (CDirDoc::GetMerge20CloseWarnCounts). The
+ * wording says "whole compare" (P5e, D-2): unlike the count
+ * line above it, which counts displayed files, this line counts
+ * the whole compare. It shows only while N > 0 and takes no
+ * vertical space at 0, so the count line (S3/D3) and the list
+ * are untouched. The display lives here alone: no status-bar
+ * duplicate. The pure trigger module (Merge20HighRiskRemain)
+ * decides whether a Refresh needs to touch the control at all.
  *
  * B3 (best-workflow, gap analysis sections 3.5 and 4.2 B3 (c))
  * adds the risk filter as a second tab row directly under the
