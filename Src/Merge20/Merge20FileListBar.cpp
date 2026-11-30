@@ -60,6 +60,7 @@
 #include "OptionsMgr.h"
 #include "OptionsDef.h"
 #include "Merge20/Merge20FileListFilter.h"
+#include "Merge20/Merge20FileListRefresh.h"
 
 #include <map>
 
@@ -537,35 +538,51 @@ void CMerge20FileListBar::OnSettingChange(UINT uFlags, LPCTSTR lpszSection)
  * and the empty label is hidden; without one (single-file
  * compare, design section 12.5) the count line and the list are
  * hidden and disabled and the empty label shows the one line "No
- * folder comparison". No-op while the bar itself is hidden: the
- * frame calls Refresh() again when the bar is shown (OnBarCheck)
- * or activated (OnMDIActivate).
+ * folder comparison". Merge20 (Panel P5b, B-3): the data rebuild
+ * (the row cache, the count line, the selection) runs even while
+ * the bar itself is hidden, and only the layout (showing/hiding
+ * the child controls, LayoutChildren) waits for visibility
+ * (Merge20FileListRefreshDecidePlan). The attach-time refresh
+ * runs while the frame may still be hidden, so the old early
+ * return left the list empty after the bar was shown. Showing
+ * the bar later still refreshes again (OnBarCheck) or the frame
+ * is activated (OnMDIActivate), which applies the layout.
  */
 void CMerge20FileListBar::Refresh()
 {
-	if (m_wndList.GetSafeHwnd() == nullptr || !IsWindowVisible())
+	if (m_wndList.GetSafeHwnd() == nullptr)
 		return;
 	const bool bHasDirDoc = (m_pDirDoc != nullptr);
-	// P2: the search row, the filter tabs and the buttons belong to
-	// the folder compare too: without a folder document they are
-	// hidden and disabled, like the count line and the list.
-	m_stSearchLabel.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_wndSearch.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_wndFilterTabs.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_wndRiskTabs.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_btnBatch.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_btnExpandAll.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_btnCollapseAll.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_stCount.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_wndList.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
-	m_stEmpty.ShowWindow(bHasDirDoc ? SW_HIDE : SW_SHOW);	m_stSearchLabel.EnableWindow(bHasDirDoc);
-	m_wndSearch.EnableWindow(bHasDirDoc);
-	m_wndFilterTabs.EnableWindow(bHasDirDoc);
-	m_wndRiskTabs.EnableWindow(bHasDirDoc);
-	m_btnBatch.EnableWindow(bHasDirDoc);
-	m_btnExpandAll.EnableWindow(bHasDirDoc);
-	m_btnCollapseAll.EnableWindow(bHasDirDoc);
-	m_wndList.EnableWindow(bHasDirDoc);
+	// Merge20 (Panel P5b, B-3): the refresh steps come from the
+	// pure decision module (unit-tested in
+	// Merge20FileListRefresh_test.cpp). Data first, layout only
+	// while visible.
+	const Merge20FileListRefreshPlan plan =
+		Merge20FileListRefreshDecidePlan(IsWindowVisible() != FALSE);
+	if (plan.applyLayout)
+	{
+		// P2: the search row, the filter tabs and the buttons belong to
+		// the folder compare too: without a folder document they are
+		// hidden and disabled, like the count line and the list.
+		m_stSearchLabel.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_wndSearch.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_wndFilterTabs.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_wndRiskTabs.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_btnBatch.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_btnExpandAll.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_btnCollapseAll.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_stCount.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_wndList.ShowWindow(bHasDirDoc ? SW_SHOW : SW_HIDE);
+		m_stEmpty.ShowWindow(bHasDirDoc ? SW_HIDE : SW_SHOW);
+		m_stSearchLabel.EnableWindow(bHasDirDoc);
+		m_wndSearch.EnableWindow(bHasDirDoc);
+		m_wndFilterTabs.EnableWindow(bHasDirDoc);
+		m_wndRiskTabs.EnableWindow(bHasDirDoc);
+		m_btnBatch.EnableWindow(bHasDirDoc);
+		m_btnExpandAll.EnableWindow(bHasDirDoc);
+		m_btnCollapseAll.EnableWindow(bHasDirDoc);
+		m_wndList.EnableWindow(bHasDirDoc);
+	}
 	if (bHasDirDoc)
 		m_wndList.SetDiffContext(&m_pDirDoc->GetDiffContext());
 	else
@@ -579,7 +596,8 @@ void CMerge20FileListBar::Refresh()
 			m_bHighRiskVisible = false;
 			m_nHighRiskShown = 0;
 		}
-		m_stHighRisk.ShowWindow(SW_HIDE);
+		if (plan.applyLayout)
+			m_stHighRisk.ShowWindow(SW_HIDE);
 	}
 	m_wndList.Refresh();
 	if (bHasDirDoc)
@@ -594,7 +612,8 @@ void CMerge20FileListBar::Refresh()
 	// of leaving a stale row selected (see SelectRowByRelPath).
 	if (!m_sCurrentRelPath.empty())
 		m_wndList.SelectRowByRelPath(m_sCurrentRelPath);
-	LayoutChildren();
+	if (plan.applyLayout)
+		LayoutChildren();
 }
 
 /**
