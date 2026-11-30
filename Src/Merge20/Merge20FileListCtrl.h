@@ -127,9 +127,15 @@ public:
 	void SetupColumns();
 	/** @brief Re-apply the column header texts (language change). */
 	void UpdateColumnHeaders();
-	/** @brief Count line for the panel header, same definition as
-	 * CDirView::GetMerge20StatusCountText (S3): displayed files,
-	 * checked files, unreviewed files. Directory rows are skipped. */
+	/** @brief Count line for the panel header (P5e, D-2):
+	 * displayed files against the whole compare ("N displayed
+	 * (of M total)"), checked files, unreviewed files. The
+	 * numbers come from the pure module (Merge20CountFileListRows);
+	 * directory rows are skipped. Unlike the folder compare
+	 * status bar (CDirView::GetMerge20StatusCountText), this line
+	 * carries the total, so it can no longer be read as a
+	 * whole-compare count -- the B4 remainder line below it is
+	 * the whole-compare one. */
 	String GetCountText() const;
 	/** @brief Count displayed files per review state (P2, for the
 	 * batch-check dialog): the same definition as
