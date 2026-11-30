@@ -39,7 +39,18 @@
  * - Directory rows are shown when they match the search
  *   themselves, or when they have at least one visible file
  *   descendant (so a folder that only contains a match stays
- *   visible as the path to it).
+ *   visible as the path to it). Without a search string the
+ *   search match is empty, so a folder stays only when it
+ *   contains a file matching the tab / risk filters (P5e, D-1:
+ *   a folder whose files are all filtered out hides, and a
+ *   folder with no files at all hides too). The match ignores
+ *   collapse, so a folded folder stays as the container of the
+ *   matching files inside it, and so do its ancestors. While
+ *   searching, a folder that matches the search text itself
+ *   stays even when none of its files matches the tabs: the
+ *   search text is a hit on the folder name, while a tab or a
+ *   risk level never matches a folder by itself (folders have
+ *   no category and no risk).
  *
  * This file stays ASCII and free of MFC and of the translation
  * macro _(): the same code is compiled into WinMergeU and into
