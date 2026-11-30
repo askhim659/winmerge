@@ -60,6 +60,7 @@
 #include "OptionsMgr.h"
 #include "OptionsDef.h"
 #include "Merge20/Merge20FileListFilter.h"
+#include "Merge20/Merge20FileListLayout.h"
 #include "Merge20/Merge20FileListRefresh.h"
 
 #include <map>
@@ -94,9 +95,13 @@ namespace
 	constexpr long long Merge20FileListHighRiskSlowMs = 50;
 	/** @brief Height of the search row (P2): label + edit. */
 	constexpr LONG Merge20FileListSearchHeight = 26;
-	/** @brief Width of the search label (P2), so the edit fills the rest. */
-	constexpr LONG Merge20FileListSearchLabelWidth = 160;
-	/** @brief Height of the filter-tab row (P2). */
+	/** @brief Width of the search label (P2): not fixed here (Panel
+	 * P5f, D-8): it comes from Merge20FileListSearchLabelWidth (a
+	 * third of the client width, capped at
+	 * kMerge20FileListSearchLabelMaxWidth), so the edit keeps room
+	 * at the 160px minimum width. */
+	/** @brief Height of one filter-tab row (P2): the tab row takes
+	 * one of these per used row (Panel P5f, D-11, multi-line tabs). */
 	constexpr LONG Merge20FileListTabsHeight = 26;
 	/** @brief Height of the risk-tab row (B3): same as the filter tabs. */
 	constexpr LONG Merge20FileListRiskTabsHeight = 26;
@@ -118,7 +123,9 @@ namespace
 		}
 		return 0;
 	}
-	/** @brief Height of the button row (P2): batch check / expand all / collapse all. */
+	/** @brief Height of one button row (P2): batch check / expand
+	 * all / collapse all. The button row takes one of these per
+	 * used row (Panel P5f, D-8, wrapped buttons). */
 	constexpr LONG Merge20FileListButtonsHeight = 28;
 	/** @brief Widths of the three buttons in the button row (P2). */
 	constexpr LONG Merge20FileListBatchButtonWidth = 110;
@@ -242,10 +249,13 @@ int CMerge20FileListBar::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	}
 	m_wndSearch.SetFont(pFont);
 	// Filter tabs (P2, P-R10): "all" plus the seven action
-	// categories. Single-line tabs show scroll arrows when they
-	// do not fit, so all eight tabs stay reachable. U5: owner-drawn
-	// (TCS_OWNERDRAWFIXED + DrawFilterTab, HTML .pill.on).
-	if (!m_wndFilterTabs.Create(WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_OWNERDRAWFIXED,
+	// categories. Multi-line tabs (Panel P5f, D-11, TCS_MULTILINE):
+	// the eight tabs do not fit in one row at the 480px default
+	// width, so they wrap to a second row instead of hiding behind
+	// scroll arrows; LayoutChildren measures the rows used and
+	// sizes the row to fit. U5: owner-drawn (TCS_OWNERDRAWFIXED +
+	// DrawFilterTab, HTML .pill.on).
+	if (!m_wndFilterTabs.Create(WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_OWNERDRAWFIXED | TCS_MULTILINE,
 		rc, this, IDC_MERGE20_FILELIST_FILTER_TABS))
 	{
 		TRACE0("Failed to create Merge20FileListBar filter tabs\n");
@@ -255,9 +265,12 @@ int CMerge20FileListBar::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	SetupFilterTabs();
 	// Risk tabs (B3): "All risks" plus High / Medium / None. A
 	// second tab row, owner-drawn like the action tabs (the P2
-	// pattern above); a combo box cannot be laid out in this bar
-	// (its window height carries the drop-down height).
-	if (!m_wndRiskTabs.Create(WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_OWNERDRAWFIXED,
+	// pattern above) and multi-line like them (Panel P5f, D-11):
+	// the four short labels fit in one row at the default width,
+	// but wrap instead of clipping at narrow widths. A combo box
+	// cannot be laid out in this bar (its window height carries
+	// the drop-down height).
+	if (!m_wndRiskTabs.Create(WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_OWNERDRAWFIXED | TCS_MULTILINE,
 		rc, this, IDC_MERGE20_FILELIST_RISK_TABS))
 	{
 		TRACE0("Failed to create Merge20FileListBar risk tabs\n");
@@ -567,7 +580,7 @@ void CMerge20FileListBar::OnSettingChange(UINT uFlags, LPCTSTR lpszSection)
  * the bar later still refreshes again (OnBarCheck) or the frame
  * is activated (OnMDIActivate), which applies the layout.
  */
-void CMerge20FileListBar::Refresh()
+void CMerge20FileListBar::Refresh(bool searchChanged /*= false*/)
 {
 	if (m_wndList.GetSafeHwnd() == nullptr)
 		return;
@@ -577,7 +590,7 @@ void CMerge20FileListBar::Refresh()
 	// Merge20FileListRefresh_test.cpp). Data first, layout only
 	// while visible.
 	const Merge20FileListRefreshPlan plan =
-		Merge20FileListRefreshDecidePlan(IsWindowVisible() != FALSE);
+		Merge20FileListRefreshDecidePlan(IsWindowVisible() != FALSE, searchChanged);
 	if (plan.applyLayout)
 	{
 		// P2: the search row, the filter tabs and the buttons belong to
@@ -621,8 +634,15 @@ void CMerge20FileListBar::Refresh()
 	m_wndList.Refresh();
 	if (bHasDirDoc)
 	{
-		m_stCount.SetWindowText(m_wndList.GetCountText().c_str());
-		UpdateHighRiskRemain();
+		UpdateCountLine();
+		// Merge20 (Panel P5f, D-4): the B4 remainder recompute is
+		// skipped for a search-only refresh (the plan says so):
+		// the search filter cannot change the all-files B4 count,
+		// so the full DirDoc rescan must not run on every
+		// keystroke. The count line above still updates: it comes
+		// from the cached rows, not from a rescan.
+		if (plan.updateHighRiskRemain)
+			UpdateHighRiskRemain();
 	}
 	// P3 (P-R7): re-select the file the compare window shows. The
 	// rows were just rebuilt (a rescan may have moved them), so the
@@ -681,6 +701,64 @@ void CMerge20FileListBar::UpdateHighRiskRemain()
 }
 
 /**
+ * @brief Set the count line text (Panel P5f, D-9).
+ *
+ * The displayed/checked/unreviewed counts come from the list's
+ * cached rows (GetCountText). In slim mode the search and filter
+ * tabs are folded away, but the filter stays active, so the line
+ * carries a "filtered" note while one is: without it the slim
+ * list looks unfiltered while it hides rows. The note is the
+ * literal _() "Filtered" (Japanese "【Wiz】フィルタ中"). No-op
+ * without a folder document.
+ */
+void CMerge20FileListBar::UpdateCountLine()
+{
+	if (m_pDirDoc == nullptr || m_stCount.GetSafeHwnd() == nullptr)
+		return;
+	String text = m_wndList.GetCountText();
+	if (m_bSlim)
+	{
+		CString searchText;
+		if (m_wndSearch.GetSafeHwnd() != nullptr)
+			m_wndSearch.GetWindowText(searchText);
+		const int actionFilter = m_nSelectedTab == 0 ? -1 : m_nSelectedTab - 1;
+		const int riskFilter = Merge20FileListRiskTabValues[static_cast<size_t>(m_nSelectedRiskTab)];
+		if (Merge20FileListIsFilterActive(String(static_cast<LPCTSTR>(searchText)), actionFilter, riskFilter))
+		{
+			text += _T(" ");
+			text += _("Filtered");
+		}
+	}
+	m_stCount.SetWindowText(text.c_str());
+}
+
+/**
+ * @brief Rows the tabs of one tab row use (Panel P5f, D-11).
+ *
+ * The distinct tops of the tab item rects, through the pure
+ * Merge20FileListTabRowCount decision. 1 when the control has no
+ * items yet (a single-row height, so the row is never sized to
+ * nothing). The caller places the control with a provisional
+ * height first, so all rows exist to measure.
+ */
+int CMerge20FileListBar::MeasureTabRows(CTabCtrl& tabs) const
+{
+	const int count = tabs.GetItemCount();
+	if (count <= 0)
+		return 1;
+	std::vector<int> tops;
+	tops.reserve(static_cast<size_t>(count));
+	for (int i = 0; i < count; ++i)
+	{
+		CRect rcItem;
+		if (tabs.GetItemRect(i, &rcItem))
+			tops.push_back(rcItem.top);
+	}
+	const int rows = Merge20FileListTabRowCount(tops);
+	return rows > 0 ? rows : 1;
+}
+
+/**
  * @brief Save the panel state (Panel P4).
  *
  * The slim flag, the selected filter tab, the search string and
@@ -717,6 +795,10 @@ void CMerge20FileListBar::SavePanelState()
 	{
 		pOptions->SaveOption(OPT_MERGE20_FILELIST_COLLAPSED,
 			Merge20JoinCollapsedPaths(m_wndList.GetCollapsedPaths()));
+		// Merge20 (Panel P5f, D-10): the column widths ride with
+		// the rest of the panel state (the control saves the
+		// remembered full widths while slim is on).
+		m_wndList.SaveColumnWidths();
 	}
 }
 
@@ -763,6 +845,11 @@ void CMerge20FileListBar::RestorePanelState()
 			Merge20FileListRiskTabValues[static_cast<size_t>(m_nSelectedRiskTab)]);
 		m_wndList.SetCollapsedPaths(Merge20SplitCollapsedPaths(
 			pOptions->GetString(OPT_MERGE20_FILELIST_COLLAPSED)));
+		// Merge20 (Panel P5f, D-10): the column widths, restored
+		// after the slim state above (the control applies only
+		// the visible columns while slim is on, and remembers the
+		// rest). A missing or wrong-count value keeps the defaults.
+		m_wndList.RestoreColumnWidths();
 	}
 	if (m_wndSearch.GetSafeHwnd() != nullptr)
 	{
@@ -807,18 +894,23 @@ void CMerge20FileListBar::LayoutChildren()
 		m_wndSearch.ShowWindow(bShowTopRows ? SW_SHOW : SW_HIDE);
 	if (bShowTopRows)
 	{
+		// Merge20 (Panel P5f, D-8): the label takes a third of the
+		// client width, capped at 160px (Merge20FileListSearch-
+		// LabelWidth), so the edit keeps room at the 160px minimum
+		// width: the old fixed 160px label left a 0px edit there.
+		const int labelWidth = Merge20FileListSearchLabelWidth(rcClient.Width());
 		CRect rcLabel = rcClient;
 		rcLabel.top = y;
 		// U5: the label ends 2px above the row bottom, leaving
 		// the accent underline strip free (same for the tabs and
 		// count rows below).
 		rcLabel.bottom = y + Merge20FileListSearchHeight - 2;
-		rcLabel.right = rcLabel.left + Merge20FileListSearchLabelWidth;
+		rcLabel.right = rcLabel.left + labelWidth;
 		m_stSearchLabel.MoveWindow(&rcLabel);
 		CRect rcSearch = rcClient;
 		rcSearch.top = y + 3;
 		rcSearch.bottom = y + Merge20FileListSearchHeight - 3;
-		rcSearch.left += Merge20FileListSearchLabelWidth + Merge20FileListButtonGap;
+		rcSearch.left += labelWidth + Merge20FileListButtonGap;
 		m_wndSearch.MoveWindow(&rcSearch);
 		m_rcSearchRow.SetRect(rcClient.left, y, rcClient.right, y + Merge20FileListSearchHeight);
 		y += Merge20FileListSearchHeight;
@@ -827,26 +919,43 @@ void CMerge20FileListBar::LayoutChildren()
 		m_wndFilterTabs.ShowWindow(bShowTopRows ? SW_SHOW : SW_HIDE);
 	if (bShowTopRows)
 	{
+		// Merge20 (Panel P5f, D-11): multi-line tabs wrap, so the
+		// row takes as many rows as the tabs use. The control is
+		// placed with room for up to eight rows first (the eight
+		// tabs, one per row at the narrowest width), the rows are
+		// measured, and the row is sized to fit; the intermediate
+		// rect is never painted (LayoutChildren runs
+		// synchronously).
 		CRect rcTabs = rcClient;
 		rcTabs.top = y;
-		rcTabs.bottom = y + Merge20FileListTabsHeight - 2; // U5: underline strip
+		rcTabs.bottom = y + 8 * Merge20FileListTabsHeight - 2; // U5: underline strip
 		m_wndFilterTabs.MoveWindow(&rcTabs);
-		m_rcTabsRow.SetRect(rcClient.left, y, rcClient.right, y + Merge20FileListTabsHeight);
-		y += Merge20FileListTabsHeight;
+		const int tabRows = MeasureTabRows(m_wndFilterTabs);
+		const int tabsHeight = tabRows * Merge20FileListTabsHeight;
+		rcTabs.bottom = y + tabsHeight - 2; // U5: underline strip
+		m_wndFilterTabs.MoveWindow(&rcTabs);
+		m_rcTabsRow.SetRect(rcClient.left, y, rcClient.right, y + tabsHeight);
+		y += tabsHeight;
 	}
 	// B3: the risk-tab row sits directly under the action tabs
 	// (filters together, B4 remainder below the count line). No
 	// U5 underline strip of its own: the row is a second tab row,
-	// and only the search / tabs / count rows carry one.
+	// and only the search / tabs / count rows carry one. Multi-line
+	// like the action tabs (Panel P5f, D-11): the four short labels
+	// fit in one row at the default width, but wrap instead of
+	// clipping at narrow widths.
 	if (m_wndRiskTabs.GetSafeHwnd() != nullptr)
 		m_wndRiskTabs.ShowWindow(bShowTopRows ? SW_SHOW : SW_HIDE);
 	if (bShowTopRows)
 	{
 		CRect rcRiskTabs = rcClient;
 		rcRiskTabs.top = y;
-		rcRiskTabs.bottom = y + Merge20FileListRiskTabsHeight;
+		rcRiskTabs.bottom = y + 4 * Merge20FileListRiskTabsHeight;
 		m_wndRiskTabs.MoveWindow(&rcRiskTabs);
-		y += Merge20FileListRiskTabsHeight;
+		const int riskTabRows = MeasureTabRows(m_wndRiskTabs);
+		rcRiskTabs.bottom = y + riskTabRows * Merge20FileListRiskTabsHeight;
+		m_wndRiskTabs.MoveWindow(&rcRiskTabs);
+		y += riskTabRows * Merge20FileListRiskTabsHeight;
 	}
 	if (m_btnBatch.GetSafeHwnd() != nullptr)
 		m_btnBatch.ShowWindow(bShowTopRows ? SW_SHOW : SW_HIDE);
@@ -869,49 +978,46 @@ void CMerge20FileListBar::LayoutChildren()
 				rcSlim.right = rcSlim.left + Merge20FileListSlimButtonWidth;
 				m_btnSlim.MoveWindow(&rcSlim);
 			}
+			y += Merge20FileListButtonsHeight;
 		}
 		else
 		{
-			if (m_btnBatch.GetSafeHwnd() != nullptr)
+			// Merge20 (Panel P5f, D-8): the four buttons wrap to a
+			// second row when the bar is too narrow for all of them
+			// (Merge20FileListLayoutButtons). The fixed 412px row
+			// clipped "Collapse all" and "Slim view" out of reach
+			// at 280px; at the 480px default width the layout is
+			// unchanged (one row).
+			const std::vector<int> buttonWidths =
 			{
-				CRect rcBatch = rcClient;
-				rcBatch.top = y + 3;
-				rcBatch.bottom = y + Merge20FileListButtonsHeight - 3;
-				rcBatch.right = rcBatch.left + Merge20FileListBatchButtonWidth;
-				m_btnBatch.MoveWindow(&rcBatch);
-			}
-			if (m_btnExpandAll.GetSafeHwnd() != nullptr)
+				Merge20FileListBatchButtonWidth,
+				Merge20FileListExpandButtonWidth,
+				Merge20FileListCollapseButtonWidth,
+				Merge20FileListSlimButtonWidth,
+			};
+			const Merge20FileListButtonLayout buttonLayout =
+				Merge20FileListLayoutButtons(rcClient.Width(), buttonWidths,
+					Merge20FileListButtonGap);
+			CButton* const buttons[4] =
 			{
-				CRect rcExpand = rcClient;
-				rcExpand.top = y + 3;
-				rcExpand.bottom = y + Merge20FileListButtonsHeight - 3;
-				rcExpand.left += Merge20FileListBatchButtonWidth + Merge20FileListButtonGap;
-				rcExpand.right = rcExpand.left + Merge20FileListExpandButtonWidth;
-				m_btnExpandAll.MoveWindow(&rcExpand);
-			}
-			if (m_btnCollapseAll.GetSafeHwnd() != nullptr)
+				&m_btnBatch, &m_btnExpandAll, &m_btnCollapseAll, &m_btnSlim,
+			};
+			for (int i = 0; i < 4; ++i)
 			{
-				CRect rcCollapse = rcClient;
-				rcCollapse.top = y + 3;
-				rcCollapse.bottom = y + Merge20FileListButtonsHeight - 3;
-				rcCollapse.left += Merge20FileListBatchButtonWidth + Merge20FileListButtonGap +
-					Merge20FileListExpandButtonWidth + Merge20FileListButtonGap;
-				rcCollapse.right = rcCollapse.left + Merge20FileListCollapseButtonWidth;
-				m_btnCollapseAll.MoveWindow(&rcCollapse);
+				if (buttons[static_cast<size_t>(i)]->GetSafeHwnd() == nullptr)
+					continue;
+				const Merge20FileListButtonPlacement& place =
+					buttonLayout.buttons[static_cast<size_t>(i)];
+				CRect rcButton = rcClient;
+				rcButton.top = y + place.row * Merge20FileListButtonsHeight + 3;
+				rcButton.bottom = y + place.row * Merge20FileListButtonsHeight +
+					Merge20FileListButtonsHeight - 3;
+				rcButton.left += place.x;
+				rcButton.right = rcButton.left + buttonWidths[static_cast<size_t>(i)];
+				buttons[static_cast<size_t>(i)]->MoveWindow(&rcButton);
 			}
-			if (m_btnSlim.GetSafeHwnd() != nullptr)
-			{
-				CRect rcSlim = rcClient;
-				rcSlim.top = y + 3;
-				rcSlim.bottom = y + Merge20FileListButtonsHeight - 3;
-				rcSlim.left += Merge20FileListBatchButtonWidth + Merge20FileListButtonGap +
-					Merge20FileListExpandButtonWidth + Merge20FileListButtonGap +
-					Merge20FileListCollapseButtonWidth + Merge20FileListButtonGap;
-				rcSlim.right = rcSlim.left + Merge20FileListSlimButtonWidth;
-				m_btnSlim.MoveWindow(&rcSlim);
-			}
+			y += buttonLayout.rows * Merge20FileListButtonsHeight;
 		}
-		y += Merge20FileListButtonsHeight;
 	}
 	if (m_stCount.GetSafeHwnd() != nullptr)
 	{
@@ -1007,14 +1113,19 @@ void CMerge20FileListBar::UpdateResources()
 		// The count line text comes from the S3 msgid through
 		// GetCountText(); re-apply it so a language change shows
 		// at once instead of waiting for the next Refresh().
-		if (m_pDirDoc != nullptr && m_stCount.GetSafeHwnd() != nullptr)
-			m_stCount.SetWindowText(m_wndList.GetCountText().c_str());
+		// UpdateCountLine also re-applies the slim "filtered"
+		// note (Panel P5f, D-9).
+		UpdateCountLine();
 		// B4: re-apply the remainder text the same way, so a
 		// language change shows at once. The line stays hidden
 		// at 0; only the shown count is re-applied.
 		if (m_bHighRiskVisible && m_stHighRisk.GetSafeHwnd() != nullptr)
 			m_stHighRisk.SetWindowText(Merge20FileListHighRiskText(m_nHighRiskShown).c_str());
 	}
+	// Merge20 (Panel P5f, D-11): the tab labels changed length
+	// with the language, so the multi-line tab rows may need a
+	// different row count; re-lay the bar out.
+	LayoutChildren();
 	// U5: repaint the accent underlines and the owner-drawn tabs.
 	Invalidate(FALSE);
 	if (m_wndFilterTabs.GetSafeHwnd() != nullptr)
@@ -1120,6 +1231,13 @@ void CMerge20FileListBar::OnRiskTabChanged(NMHDR* /*pNMHDR*/, LRESULT* pResult)
  * A registry write per keystroke is the accepted cost: the list is
  * already rebuilt on every keystroke, and SavePanelState saves it
  * again at SavePosition (the D11 dual-save precedent).
+ *
+ * Merge20 (Panel P5f, D-4): the refresh after the keystroke is a
+ * search-only refresh, so the B4 remainder is not recomputed: the
+ * search filter cannot change the all-files B4 count, and the full
+ * DirDoc rescan must not run on every keystroke. The count line
+ * still updates (it comes from the cached rows), and the selection
+ * follows the current file through the filter.
  */
 void CMerge20FileListBar::OnSearchChanged()
 {
@@ -1132,6 +1250,7 @@ void CMerge20FileListBar::OnSearchChanged()
 	if (pOptions != nullptr)
 		pOptions->SaveOption(OPT_MERGE20_FILELIST_SEARCH,
 			String(static_cast<LPCTSTR>(text)));
+	Refresh(true);
 }
 
 /**
@@ -1310,6 +1429,10 @@ void CMerge20FileListBar::ApplySlimState(bool slim)
 		m_btnSlim.SetCheck(slim ? BST_CHECKED : BST_UNCHECKED);
 	if (m_wndList.GetSafeHwnd() != nullptr)
 		m_wndList.ApplySlim(slim);
+	// Merge20 (Panel P5f, D-9): entering or leaving slim changes
+	// whether the "filtered" note shows on the count line (the
+	// filter tabs fold away with slim, but the filter stays).
+	UpdateCountLine();
 	LayoutChildren();
 }
 
@@ -1503,13 +1626,28 @@ void CMerge20FileListBar::ApplyRowReview(int row, ReviewState state)
  * @brief Cycle the review state of one displayed file row (P3, P-R8):
  * TODO -> DONE -> HOLD -> SPECIAL -> KEEP -> TODO, the same order
  * as Space in the folder compare list (S2).
+ *
+ * Merge20 (Panel P5f, D-6): a review-column click cycles blindly,
+ * exactly like Space, so the step that declares a high-risk file
+ * done (TODO -> DONE) needs the same B14 confirmation Space has;
+ * a cancel changes nothing. The confirmation lives here, not in
+ * the callers, so the click path (OnRowClick) and the Space path
+ * (HandleListKey) share it.
  */
 void CMerge20FileListBar::CycleRowReview(int row)
 {
 	const CMerge20FileListCtrl::Row* pRow = m_wndList.GetDisplayedRow(row);
 	if (pRow == nullptr || pRow->isDirectory)
 		return;
-	ApplyRowReview(row, static_cast<ReviewState>((static_cast<int>(pRow->reviewState) + 1) % 5));
+	const ReviewState nextState = static_cast<ReviewState>((static_cast<int>(pRow->reviewState) + 1) % 5);
+	if (m_pDirDoc != nullptr &&
+		!Merge20ConfirmHighRiskFileReview(this, pRow->relPath,
+			m_pDirDoc->GetDiffContext().GetMerge20FileStates().GetState(pRow->relPath),
+			pRow->reviewState, nextState))
+	{
+		return;
+	}
+	ApplyRowReview(row, nextState);
 }
 
 /**
@@ -1616,22 +1754,13 @@ bool CMerge20FileListBar::HandleListKey(UINT nVKey)
 	}
 	if (nVKey == VK_SPACE)
 	{
-		// Merge20 (best-workflow B14): Space cycles blindly, so
-		// the step that declares a high-risk file done (TODO ->
-		// DONE) needs one confirmation; a cancel changes nothing.
+		// Merge20 (best-workflow B14, Panel P5f D-6): Space cycles
+		// blindly, so the step that declares a high-risk file done
+		// (TODO -> DONE) needs one confirmation; a cancel changes
+		// nothing. The confirmation lives in CycleRowReview (the
+		// review-column click shares it), so this only cycles.
 		// Directory rows hold no file judgment, so they are not
 		// guarded. Keys 1-5 stay unguarded (see DirView.cpp).
-		const CMerge20FileListCtrl::Row* pRow = m_wndList.GetDisplayedRow(row);
-		if (pRow != nullptr && !pRow->isDirectory && m_pDirDoc != nullptr)
-		{
-			const ReviewState nextState = static_cast<ReviewState>((static_cast<int>(pRow->reviewState) + 1) % 5);
-			if (!Merge20ConfirmHighRiskFileReview(this, pRow->relPath,
-				m_pDirDoc->GetDiffContext().GetMerge20FileStates().GetState(pRow->relPath),
-				pRow->reviewState, nextState))
-			{
-				return true;
-			}
-		}
 		CycleRowReview(row);
 		return true;
 	}
