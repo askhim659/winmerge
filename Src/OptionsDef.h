@@ -443,6 +443,14 @@ inline const String OPT_MERGE20_FILELIST_SEARCH {_T("Merge20/FileListSearch"s)};
 inline const String OPT_MERGE20_FILELIST_TAB {_T("Merge20/FileListTab"s)};
 inline const String OPT_MERGE20_FILELIST_COLLAPSED {_T("Merge20/FileListCollapsed"s)};
 inline const String OPT_MERGE20_FILELIST_SLIM {_T("Merge20/FileListSlim"s)};
+// Merge20 (Panel P5f, D-10): the file-list panel column widths,
+// saved and restored with the frame (design section 12.7). One
+// space-separated string (the folder list's OPT_DIRVIEW_COLUMN_
+// WIDTHS shape), nine widths in display order; empty means the
+// defaults (SetupColumns). The slim widths are NOT folded into
+// this key: while slim is on, the control saves the remembered
+// full widths instead (the folder list's D9 guard).
+inline const String OPT_MERGE20_FILELIST_COLUMN_WIDTHS {_T("Merge20/FileListColumnWidths"s)};
 // Merge20 (best-workflow B3): the panel risk filter (-1 = all risks,
 // otherwise static_cast<int>(RiskLevel) of the selected combo item).
 // A dedicated key (the panel filter is panel-only: the folder list
