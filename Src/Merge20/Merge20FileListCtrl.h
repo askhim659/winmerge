@@ -187,13 +187,33 @@ public:
 	/** @brief Displayed row by index (nullptr when out of range).
 	 * The pointer stays valid until the next Refresh(). */
 	const Row* GetDisplayedRow(int index) const;
+	/** @brief Save the column widths (Panel P5f, D-10): the nine
+	 * widths, space-separated, under
+	 * OPT_MERGE20_FILELIST_COLUMN_WIDTHS (the folder list's
+	 * SaveColumnWidths shape). While slim is on, the remembered
+	 * full widths are saved for the hidden columns, not their
+	 * live 0 (the folder list's D9 guard, DirView::OnDestroy).
+	 * No-op before the columns exist. */
+	void SaveColumnWidths();
+	/** @brief Restore the column widths saved by SaveColumnWidths
+	 * (Panel P5f, D-10). A stored value with the wrong count is
+	 * ignored (the defaults stay); each width is clamped to
+	 * 10-800px. While slim is on, only the file-name and review
+	 * columns take the width now; the hidden columns keep it
+	 * remembered for un-slimming (the folder list's
+	 * Merge20ApplyColumnSettings rule). No-op before the columns
+	 * exist. */
+	void RestoreColumnWidths();
 	/** @brief Select the displayed row with this relative path and
-	 * scroll it into view (Panel P3, P-R7: the panel selection
-	 * follows the file the compare window shows). No-op when the
-	 * path is empty; when the row is not displayed (hidden by the
-	 * search, the filter tab or a collapsed folder, or gone after a
-	 * rescan), the selection is cleared instead of leaving a stale
-	 * row selected. */
+	 * scroll it into view when the selection changes (Panel P3,
+	 * P-R7: the panel selection follows the file the compare
+	 * window shows; P5f, D-7: the scroll runs only when the
+	 * selected file changes, so a Refresh() that re-selects the
+	 * file already shown no longer yanks the view back to it).
+	 * No-op when the path is empty; when the row is not displayed
+	 * (hidden by the search, the filter tab or a collapsed folder,
+	 * or gone after a rescan), the selection is cleared instead of
+	 * leaving a stale row selected. */
 	void SelectRowByRelPath(const String& relPath);
 	/** @brief Selected displayed row, or -1 when none is selected
 	 * (Panel P3, P-R8: the keyboard actions apply to this row). */
