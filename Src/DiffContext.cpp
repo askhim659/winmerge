@@ -365,10 +365,37 @@ void CDiffContext::SetMerge20Memo(const String& relPath, const String& memo)
  * @brief Merge20 (S8): store the per-diff judgments of one file.
  * @param [in] relPath Relative path (DIFFITEM::getItemRelativePath()).
  * @param [in] judgments Judgments extracted from the file's merge doc.
+ *
+ * Merge20 (Panel P5e, D-5): notify the file-list panel when the
+ * stored judgments actually changed, so a B1 conclusion made in
+ * an open file compare reaches the B4 remainder line (the stash
+ * runs on merge-doc close and before a session save, and inside
+ * GetMerge20CloseWarnCounts during a panel refresh). The
+ * notification is change-gated on purpose: the stash also runs
+ * on every panel refresh, and an unconditional notification
+ * there would post another refresh on every refresh. An
+ * identical stash stays silent; a changed stash notifies once
+ * (a suspended notification still coalesces through
+ * NotifyMerge20FileListChanged).
  */
 void CDiffContext::SetMerge20DiffJudgments(const String& relPath, const std::vector<Merge20DiffJudgment>& judgments)
 {
-	m_merge20FileStates.GetOrCreateState(relPath).diffJudgments = judgments;
+	Merge20FileState& state = m_merge20FileStates.GetOrCreateState(relPath);
+	bool changed = state.diffJudgments.size() != judgments.size();
+	if (!changed)
+	{
+		for (size_t i = 0; i < judgments.size(); ++i)
+		{
+			if (!Merge20DiffJudgmentEquals(state.diffJudgments[i], judgments[i]))
+			{
+				changed = true;
+				break;
+			}
+		}
+	}
+	state.diffJudgments = judgments;
+	if (changed)
+		NotifyMerge20FileListChanged();
 }
 
 /**
