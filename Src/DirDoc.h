@@ -173,6 +173,11 @@ public:
 	// Merge20 (S4, IDirDoc): store the classification computed by a
 	// merge doc after a rescan (see IDirDoc::SetMerge20Classification).
 	void SetMerge20Classification(const PathContext& paths, const Merge20FileState& state) override;
+	// Merge20 (best-workflow B6): mark one file's impact search as
+	// running / store its finished roll-up, repainting the folder
+	// row (the Impact column reads the sidecar map on demand).
+	void SetMerge20FolderImpactStarted(const String& relPath);
+	void SetMerge20FolderImpactResult(const String& relPath, int hitCount, int filesAffected, bool limitReached);
 	// Merge20 (S8): audit memo of one item (see CDiffContext::GetMerge20Memo).
 	String GetMerge20Memo(const DIFFITEM& di) const;
 	void SetMerge20Memo(const DIFFITEM& di, const String& memo);
