@@ -451,6 +451,14 @@ LRESULT CMerge20BulkClassifyDlg::OnBulkProgress(WPARAM wParam, LPARAM /*lParam*/
 		if (m_bStoppedByUser)
 			line += ", stopped";
 		RootLogger::Info(line);
+		// Merge20 (B6): the bulk run classified files one by one,
+		// and each classification already queued its aggregation
+		// through CDirDoc::SetMerge20Classification. Run the full
+		// pass as a safety net for anything that was missed (it
+		// only picks up files that still need computing, and the
+		// search dedupes jobs already queued).
+		if (m_pDirView != nullptr)
+			m_pDirView->Merge20StartFolderImpact();
 	}
 	UpdateStatus();
 	return 0;
